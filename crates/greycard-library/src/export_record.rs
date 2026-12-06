@@ -237,17 +237,48 @@ pub fn take_seed(
 /// the file itself (the EXIF, no samples), in the index's form. For a
 /// caller with no window state: an XMP written off the window's thread.
 pub fn camera_time_of(path: &Path) -> Option<String> {
-    let probe = if greycard_core::picture::is_picture_path(path) {
+    crate::normalize_taken(probe_of(path)?.taken.as_deref()?)
+}
+
+/// The zone the camera's clock at `path` said it was in, minutes east
+/// of UTC (`Probe::zone`), read from the file itself as
+/// [`camera_time_of`] reads its time: for a frame the index has no row
+/// for.
+pub fn camera_zone_of(path: &Path) -> Option<i32> {
+    probe_of(path)?.zone
+}
+
+/// The file at `path`'s probe, a picture's or a raw's.
+fn probe_of(path: &Path) -> Option<greycard_core::decode::Probe> {
+    if greycard_core::picture::is_picture_path(path) {
         greycard_core::picture::probe_path(path)
     } else {
         greycard_core::decode::probe_path(path)
-    };
-    crate::normalize_taken(probe.ok()?.taken.as_deref()?)
+    }
+    .ok()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A file's zone read from the file itself, none where it says none.
+    #[test]
+    fn a_file_s_zone_is_read_from_its_head() {
+        let dir = std::env::temp_dir().join(format!("gc-zone-of-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (zoned, plain) = (dir.join("zoned.tif"), dir.join("plain.tif"));
+        crate::fixture::write_frame_in(&zoned, &crate::fixture::R5, 1, "-04:00");
+        crate::fixture::write_frame(&plain, &crate::fixture::R5, 2);
+        assert_eq!(camera_zone_of(&zoned), Some(-240));
+        assert_eq!(camera_zone_of(&plain), None);
+        assert_eq!(camera_zone_of(&dir.join("gone.tif")), None);
+        assert_eq!(
+            camera_time_of(&zoned).as_deref(),
+            Some("2024-08-24 15:32:39")
+        );
+        greycard_core::testing::remove_dir_retry(&dir);
+    }
 
     /// The ISO's seed an export took for a raw's line never opened goes
     /// to that line alone: not to a version at the same default (which
@@ -338,7 +369,7 @@ mod tests {
         let raw = dir.join("IMG_0000.CR3");
         std::fs::write(&raw, b"not a raw").unwrap();
         let path = Sidecar::path_for(&raw);
-        let newer = r#"{"floors": {"read": 10, "write": 21}, "current": {"version": 21, "light": {"exposure": 0.5}}}"#;
+        let newer = r#"{"floors": {"read": 10, "write": 40}, "current": {"version": 40, "light": {"exposure": 0.5}}}"#;
         std::fs::write(&path, newer).unwrap();
         let shown = Sidecar::load_as_file(&raw)
             .unwrap()

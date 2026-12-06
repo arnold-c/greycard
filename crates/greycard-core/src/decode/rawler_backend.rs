@@ -3329,6 +3329,25 @@ mod tests {
         }
     }
 
+    /// The probe's zone is the capture's offset, else TIFF/EP's hours,
+    /// else none; one no place keeps is none.
+    #[test]
+    fn the_probe_says_the_zone_the_camera_s_clock_was_in() {
+        let zone = |original: Option<&str>, hours: Option<Vec<i16>>| {
+            let mut m = nikon_zoned(&[], (original, None));
+            m.make = "OM Digital Solutions".into();
+            m.exif.timezone_offset = hours;
+            Probe::from_metadata(&m).zone
+        };
+        assert_eq!(zone(Some("+01:00"), None), Some(60));
+        assert_eq!(zone(Some("-03:30"), Some(vec![9])), Some(-210));
+        assert_eq!(zone(None, Some(vec![9])), Some(540));
+        assert_eq!(zone(Some("soon"), Some(vec![-5])), Some(-300));
+        assert_eq!(zone(None, Some(vec![40])), None);
+        assert_eq!(zone(None, Some(vec![])), None);
+        assert_eq!(zone(None, None), None);
+    }
+
     /// A file's own zone wins, a note with none adds none, and a zone
     /// no place keeps is no zone.
     #[test]
@@ -6007,6 +6026,16 @@ pub struct Probe {
     /// The file carries its own render (`RawFrame::own_render`), as its
     /// IFDs say (`style::own_render_stream`): a phone's DNG.
     pub own_render: bool,
+    /// Where the camera's GPS put the frame, when it had a fix
+    /// ([`crate::exif::gps_of`]).
+    pub gps: Option<crate::exif::Position>,
+    /// The zone the camera's clock said it was in when it took the
+    /// frame, in minutes east of UTC: `OffsetTimeOriginal`, else
+    /// TIFF/EP's `TimeZoneOffset` in whole hours. A Nikon's World Time
+    /// stands in as `OffsetTimeOriginal` (`with_maker_note_zone`). The
+    /// clock's word, not the place's: a body left on summer time says
+    /// so here, which is what a geotag wants.
+    pub zone: Option<i32>,
 }
 
 impl Probe {
@@ -6070,6 +6099,8 @@ impl Probe {
                 .unwrap_or_default(),
             exposure_lift: None,
             own_render: false,
+            gps: exif.gps.as_ref().and_then(crate::exif::gps_of),
+            zone: zone_of(exif),
         }
     }
 
@@ -6083,6 +6114,17 @@ impl Probe {
             ..Probe::from_metadata(metadata)
         }
     }
+}
+
+/// [`Probe::zone`] of a file's EXIF.
+fn zone_of(exif: &::rawler::exif::Exif) -> Option<i32> {
+    exif.offset_time_original
+        .as_deref()
+        .and_then(crate::exif::zone_of_text)
+        .or_else(|| {
+            let hours = i32::from(*exif.timezone_offset.as_ref()?.first()?);
+            (-12..=14).contains(&hours).then_some(hours * 60)
+        })
 }
 
 /// The frame's orientation tag and the size a develop of it comes

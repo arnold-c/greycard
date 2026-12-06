@@ -1948,6 +1948,25 @@ msgid "Shift capture time..."
 msgstr "Przesuń czas wykonania..."
 
 #: crates/greycard-slint/ui/panel/frame-menu.slint
+msgid "Geotag from GPX..."
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/frame-menu.slint
+#, fuzzy
+msgid "Copy position"
+msgstr "Kopiuj ustawienia"
+
+#: crates/greycard-slint/ui/panel/frame-menu.slint
+#, fuzzy
+msgid "Paste position"
+msgstr "Położenie"
+
+#: crates/greycard-slint/ui/panel/frame-menu.slint
+#, fuzzy
+msgid "Clear position"
+msgstr "Usuń przesunięcie"
+
+#: crates/greycard-slint/ui/panel/frame-menu.slint
 msgid "Turn left"
 msgstr "Obróć w lewo"
 
@@ -2019,6 +2038,86 @@ msgstr "{} do {}..."
 #: crates/greycard-slint/ui/panel/frame-menu.slint
 msgid "All archives..."
 msgstr "Wszystkie archiwa..."
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+msgid "Track"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+#, fuzzy
+msgid "Choose files..."
+msgstr "Wybierz..."
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+#, fuzzy
+msgid "Camera time zone"
+msgstr "Profil aparatu"
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+#, fuzzy
+msgid "Clock correction"
+msgstr "kolekcja"
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+msgid "Correct from a photo of a clock"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+msgid "The frame of a clock"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+#, fuzzy
+msgid "The time the clock shows"
+msgstr "Zmień nazwę looku {shown}"
+
+#. Sync sheet: set every frame to this value, or shift each by it
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+msgid "Set"
+msgstr "Ustaw"
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+msgid ""
+"Choose the frame you took of a clock (a phone, the GPS logger's screen) and "
+"type the time it shows. Set puts the difference from the camera's clock in "
+"Clock correction."
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+msgid "Match within"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+#, fuzzy
+msgid "Replace existing positions"
+msgstr "Zastąp istniejące looki"
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+#, fuzzy
+msgid "No track points in this part"
+msgstr "nie znaleziono nieba na tym obrazie"
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+msgid "The part of the track drawn"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+#, fuzzy
+msgid "Show the whole track"
+msgstr "Pokaż pasek filtrów"
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+#, fuzzy
+msgid "Zoom to the frames"
+msgstr "Przenieś do kosza"
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+#, fuzzy
+msgid "Geotag {n} frame"
+msgid_plural "Geotag {n} frames"
+msgstr[0] "Ułóż {n} zdjęcie w stos"
+msgstr[1] "Ułóż {n} zdjęcia w stos"
+msgstr[2] "Ułóż {n} zdjęć w stos"
 
 #: crates/greycard-slint/ui/panel/grid.slint
 msgid "{} and {n} other"
@@ -3542,11 +3641,6 @@ msgstr "Przewijanie taśmy"
 
 #. Sync sheet: set every frame to this value, or shift each by it
 #: crates/greycard-slint/ui/panel/sync-sheet.slint
-msgid "Set"
-msgstr "Ustaw"
-
-#. Sync sheet: set every frame to this value, or shift each by it
-#: crates/greycard-slint/ui/panel/sync-sheet.slint
 msgid "Shift"
 msgstr "Przesuń"
 
@@ -4684,6 +4778,21 @@ msgstr "W siatce przesuń zdjęcie w górę lub w dół w stosie"
 #: crates/greycard-ui/src/keys.rs
 msgid "New version of the frame"
 msgstr "Nowa wersja zdjęcia"
+
+#: crates/greycard-ui/src/keys.rs
+#, fuzzy
+msgid "Copy the position of the frame on screen"
+msgstr "zatrzymywanie eksportu po bieżącym zdjęciu..."
+
+#: crates/greycard-ui/src/keys.rs
+#, fuzzy
+msgid "Paste the position onto the selected frames"
+msgstr "Wklej je na zaznaczone zdjęcia"
+
+#: crates/greycard-ui/src/keys.rs
+#, fuzzy
+msgid "Geotag the selected frames from a GPX track"
+msgstr "Usuń zaznaczone zdjęcia po potwierdzeniu"
 
 #: crates/greycard-ui/src/keys.rs
 msgid "Delete the selected frames, after a confirmation"
@@ -7611,6 +7720,207 @@ msgstr "zapisano filtr jako {name}"
 msgid "deleted the saved filter {name}"
 msgstr "usunięto wersję {name}"
 
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "{n} m"
+msgstr "{n} zdjęcie"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "{n} km"
+msgstr "{n} zdjęcie"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "As the camera recorded it"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "This computer's"
+msgstr "ten aparat"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "1 hour"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "{n} min"
+msgstr "{n} sekcja"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "{n} s from a point"
+msgstr "trafi do niej {n} zdjęcie"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "{n} min from a point"
+msgstr "trafi do niej {n} zdjęcie"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "Geotag {} from GPX"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "Geotag {n} frame from GPX"
+msgid_plural "Geotag {n} frames from GPX"
+msgstr[0] "Usuń {n} zdjęcie z kolekcji {}"
+msgstr[1] "Usuń {n} zdjęcia z kolekcji {}"
+msgstr[2] "Usuń {n} zdjęć z kolekcji {}"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "{n} frame says no zone and is read at this computer's."
+msgid_plural "{n} frames say no zone and are read at this computer's."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid ""
+"The frames' cameras said more than one zone: {zones}. The sheet opens on the "
+"first; \"As the camera recorded it\" reads each frame in its own."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "{n} frame says its camera's clock was at {zone}, not the zone chosen."
+msgid_plural ""
+"{n} frames say their camera's clock was at {zone}, not the zone chosen."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "Choose a GPX track to match the frames to."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#: crates/greycard-ui/src/panel/time_shift.rs
+msgid "Type the difference as +1:00:00 or -0:05:00, or as 1h, 5m, -30s"
+msgstr "Wpisz różnicę jako +1:00:00 lub -0:05:00 albo jako 1h, 5m, -30s"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid ""
+"{n} of {m} frames match. {k} are outside the track and stay as they are."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid ""
+"{matched}\n"
+"{n} of the matches already have a position and keep it."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid ""
+"{matched}\n"
+"{n} of the matches already have a position, which will be replaced."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "{n} match left out by hand stays as it is."
+msgid_plural "{n} matches left out by hand stay as they are."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "{n} replaced position moves more than {d}; its line is marked !"
+msgid_plural ""
+"{n} replaced positions move more than {d}; their lines are marked !"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "{gap}; moves its position {d}"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "{gap}; replaces its position"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "has a position {d} from the track's"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "has a position"
+msgstr "Położenie"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "left out; click to put back"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "no point within {t}"
+msgstr "brak zdjęć w {}"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "no capture time"
+msgstr "czas wykonania"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "{name} has no capture time to set the clock by"
+msgstr "{name}: przesunięto czas wykonania"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "Type the time the clock shows, as 14:05:20"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "Clock correction set to {field}"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "Choose GPX tracks"
+msgstr ""
+
+#. The file chooser's filter name for GPX files
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "GPX tracks"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "{name} would not read: {e}"
+msgstr "nie można utworzyć {} ({e})"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "{names}, {n} point, {span}"
+msgid_plural "{names}, {n} points, {span}"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "Geotagged {n} frame"
+msgid_plural "Geotagged {n} frames"
+msgstr[0] "zaimportowano {n} zdjęcie"
+msgstr[1] "zaimportowano {n} zdjęcia"
+msgstr[2] "zaimportowano {n} zdjęć"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "Replaced the position on {n} frame"
+msgid_plural "Replaced the position on {n} frames"
+msgstr[0] "wklejono {what} na {n} zdjęcie"
+msgstr[1] "wklejono {what} na {n} zdjęcia"
+msgstr[2] "wklejono {what} na {n} zdjęć"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "Kept the image's position on {n} frame"
+msgid_plural "Kept the image's position on {n} frames"
+msgstr[0] "Przesuń czas wykonania {n} zdjęcia"
+msgstr[1] "Przesuń czas wykonania {n} zdjęć"
+msgstr[2] "Przesuń czas wykonania {n} zdjęć"
+
 #. History: the raw handed to another app by Edit in
 #: crates/greycard-ui/src/panel/history.rs
 #, fuzzy
@@ -8926,6 +9236,34 @@ msgstr[0] "szukanie tej osoby: sprawdzono {looked} z {n} zdjęcia"
 msgstr[1] "szukanie tej osoby: sprawdzono {looked} z {n} zdjęć"
 msgstr[2] "szukanie tej osoby: sprawdzono {looked} z {n} zdjęć"
 
+#: crates/greycard-ui/src/panel/position.rs
+#, fuzzy
+msgid "Position of {name} copied"
+msgstr "otwarcie {name}"
+
+#: crates/greycard-ui/src/panel/position.rs
+#, fuzzy
+msgid "Position copied"
+msgstr "Położenie"
+
+#: crates/greycard-ui/src/panel/position.rs
+#, fuzzy
+msgid "{name} has no position to copy"
+msgstr "{name} nie ma wersji do porównania"
+
+#: crates/greycard-ui/src/panel/position.rs
+#, fuzzy
+msgid "No position to copy"
+msgstr "Nic do skopiowania."
+
+#: crates/greycard-ui/src/panel/position.rs
+#, fuzzy
+msgid "Position of {name} pasted on {n} frame"
+msgid_plural "Position of {name} pasted on {n} frames"
+msgstr[0] "{name} na {n} zdjęcie"
+msgstr[1] "{name} na {n} zdjęcia"
+msgstr[2] "{name} na {n} zdjęć"
+
 #. Fills {place} in 'Moved N sidecars {place}'
 #: crates/greycard-ui/src/panel/prefs.rs
 msgid "beside their raws"
@@ -9592,10 +9930,6 @@ msgstr ""
 "{others}"
 
 #: crates/greycard-ui/src/panel/time_shift.rs
-msgid "Type the difference as +1:00:00 or -0:05:00, or as 1h, 5m, -30s"
-msgstr "Wpisz różnicę jako +1:00:00 lub -0:05:00 albo jako 1h, 5m, -30s"
-
-#: crates/greycard-ui/src/panel/time_shift.rs
 msgid "{} has no capture time to set from: shift it by a difference instead"
 msgstr ""
 "{} nie ma czasu wykonania, od którego można ustawić: przesuń je o różnicę"
@@ -10158,6 +10492,11 @@ msgid "the time shift"
 msgstr "przesunięcie czasu"
 
 #: crates/greycard-ui/src/rows.rs
+#, fuzzy
+msgid "the position"
+msgstr "Położenie"
+
+#: crates/greycard-ui/src/rows.rs
 msgid "the turn"
 msgstr "obrót"
 
@@ -10241,6 +10580,14 @@ msgid_plural "{n} time shifts"
 msgstr[0] "{n} przesunięcie czasu"
 msgstr[1] "{n} przesunięcia czasu"
 msgstr[2] "{n} przesunięć czasu"
+
+#: crates/greycard-ui/src/rows.rs
+#, fuzzy
+msgid "{n} position"
+msgid_plural "{n} positions"
+msgstr[0] "{n} sekcja"
+msgstr[1] "{n} sekcje"
+msgstr[2] "{n} sekcji"
 
 #: crates/greycard-ui/src/rows.rs
 msgid "{n} turn"
@@ -10361,6 +10708,14 @@ msgid_plural "the time shift was not applied to them"
 msgstr[0] "nie zastosowano do niego przesunięcia czasu"
 msgstr[1] "nie zastosowano do nich przesunięcia czasu"
 msgstr[2] "nie zastosowano do nich przesunięcia czasu"
+
+#: crates/greycard-ui/src/rows.rs
+#, fuzzy
+msgid "the position was not applied to it"
+msgid_plural "the position was not applied to them"
+msgstr[0] "nie zastosowano do niego wklejenia"
+msgstr[1] "nie zastosowano do nich wklejenia"
+msgstr[2] "nie zastosowano do nich wklejenia"
 
 #: crates/greycard-ui/src/rows.rs
 msgid "the turn was not applied to it"
@@ -10667,6 +11022,17 @@ msgstr "Czas wykonania {}"
 #: crates/greycard-ui/src/tags.rs
 msgid "Capture time as the camera set it"
 msgstr "Czas wykonania według aparatu"
+
+#. The undo list's name for a position pasted or geotagged
+#: crates/greycard-ui/src/tags.rs
+#, fuzzy
+msgid "Position set"
+msgstr "Położenie"
+
+#: crates/greycard-ui/src/tags.rs
+#, fuzzy
+msgid "No position"
+msgstr "Bez zmian"
 
 #: crates/greycard-ui/src/tags.rs
 msgid "No title"

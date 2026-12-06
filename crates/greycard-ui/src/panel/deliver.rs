@@ -2057,6 +2057,7 @@ pub(crate) fn deliver(app: &App, outcome: Outcome) {
                         set.preset.clone(),
                         proof,
                     );
+                    index_export(&state.borrow(), &path);
                 }
                 queue::Done::Skipped { path } => {
                     tracing::warn!("skipped {at}: {} is there already", path.display());
@@ -2404,7 +2405,7 @@ fn sidecar_beside(st: &State, source: &Path) -> greycard_edit::Sidecar {
         .and_then(|f| st.from_row.get(f))
         .map(|r| r.knows().stars)
     {
-        Some(CameraStars::Given(inside)) => inside,
+        Some(CameraStars::Given(inside)) => *inside,
         _ => Default::default(),
     };
     let offline = crate::rows::offline_root_of(st, source);
@@ -2420,7 +2421,7 @@ fn sidecar_beside(st: &State, source: &Path) -> greycard_edit::Sidecar {
         _ => {
             let knows = greycard_library::held::Knows {
                 lift: Lift::Left,
-                stars: CameraStars::Given(inside),
+                stars: CameraStars::Given(Box::new(inside)),
             };
             greycard_library::held::from_disk_knowing(source, None, fresh, |_, _| None, knows)
                 .sidecar
@@ -2443,6 +2444,28 @@ pub(crate) fn frame_version(st: &State, c: usize) -> Option<queue::Version> {
         id: id.to_string(),
         name: st.version_name(c).unwrap_or_default(),
     })
+}
+
+/// An export written into a folder the window lists, given to the
+/// indexer as it lands, as an Edit in's file and a merge are: what the
+/// window shows of a file (its camera, its time, a position its GPS
+/// says) is its row's, and an open folder that is no root's has no
+/// watcher to find the file, so it would have none until a pass over
+/// the folder. An export anywhere else is left to the watcher under a
+/// root and to the pass when its folder is opened: no row is made for
+/// a folder the library was never shown.
+fn index_export(st: &State, path: &Path) {
+    if let Some(index) = &st.views.index
+        && in_a_listed_folder(&st.files, path)
+    {
+        index.file(path.to_path_buf());
+    }
+}
+
+/// Whether `path` is in a folder one of `files` is in.
+fn in_a_listed_folder(files: &[PathBuf], path: &Path) -> bool {
+    path.parent()
+        .is_some_and(|dir| files.iter().any(|f| f.parent() == Some(dir)))
 }
 
 /// The status line for one file written: its name, how long, a rename

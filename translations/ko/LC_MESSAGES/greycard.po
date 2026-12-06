@@ -1919,6 +1919,25 @@ msgid "Shift capture time..."
 msgstr "촬영 시간 이동..."
 
 #: crates/greycard-slint/ui/panel/frame-menu.slint
+msgid "Geotag from GPX..."
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/frame-menu.slint
+#, fuzzy
+msgid "Copy position"
+msgstr "설정 복사"
+
+#: crates/greycard-slint/ui/panel/frame-menu.slint
+#, fuzzy
+msgid "Paste position"
+msgstr "위치"
+
+#: crates/greycard-slint/ui/panel/frame-menu.slint
+#, fuzzy
+msgid "Clear position"
+msgstr "이동 지우기"
+
+#: crates/greycard-slint/ui/panel/frame-menu.slint
 msgid "Turn left"
 msgstr "왼쪽으로 돌리기"
 
@@ -1984,6 +2003,84 @@ msgstr "{0}: {1}..."
 #: crates/greycard-slint/ui/panel/frame-menu.slint
 msgid "All archives..."
 msgstr "모든 아카이브..."
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+msgid "Track"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+#, fuzzy
+msgid "Choose files..."
+msgstr "선택..."
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+#, fuzzy
+msgid "Camera time zone"
+msgstr "카메라 프로필"
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+#, fuzzy
+msgid "Clock correction"
+msgstr "컬렉션"
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+msgid "Correct from a photo of a clock"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+msgid "The frame of a clock"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+#, fuzzy
+msgid "The time the clock shows"
+msgstr "룩 '{shown}' 이름 바꾸기"
+
+#. Sync sheet: set every frame to this value, or shift each by it
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+msgid "Set"
+msgstr "지정"
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+msgid ""
+"Choose the frame you took of a clock (a phone, the GPS logger's screen) and "
+"type the time it shows. Set puts the difference from the camera's clock in "
+"Clock correction."
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+msgid "Match within"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+#, fuzzy
+msgid "Replace existing positions"
+msgstr "기존 룩 바꾸기"
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+#, fuzzy
+msgid "No track points in this part"
+msgstr "이 이미지에서 하늘을 찾을 수 없습니다"
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+msgid "The part of the track drawn"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+#, fuzzy
+msgid "Show the whole track"
+msgstr "필터 막대 표시"
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+#, fuzzy
+msgid "Zoom to the frames"
+msgstr "휴지통으로 이동"
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+#, fuzzy
+msgid "Geotag {n} frame"
+msgid_plural "Geotag {n} frames"
+msgstr[0] "사진 {n}장 스택"
 
 #: crates/greycard-slint/ui/panel/grid.slint
 msgid "{} and {n} other"
@@ -3473,11 +3570,6 @@ msgstr "필름 스트립 스크롤"
 
 #. Sync sheet: set every frame to this value, or shift each by it
 #: crates/greycard-slint/ui/panel/sync-sheet.slint
-msgid "Set"
-msgstr "지정"
-
-#. Sync sheet: set every frame to this value, or shift each by it
-#: crates/greycard-slint/ui/panel/sync-sheet.slint
 msgid "Shift"
 msgstr "증감"
 
@@ -4565,6 +4657,21 @@ msgstr "격자에서 스택 안의 사진을 위 또는 아래로 이동"
 #: crates/greycard-ui/src/keys.rs
 msgid "New version of the frame"
 msgstr "사진의 새 버전"
+
+#: crates/greycard-ui/src/keys.rs
+#, fuzzy
+msgid "Copy the position of the frame on screen"
+msgstr "현재 사진을 마친 후 내보내기를 중지하는 중..."
+
+#: crates/greycard-ui/src/keys.rs
+#, fuzzy
+msgid "Paste the position onto the selected frames"
+msgstr "선택한 사진에 붙여넣기"
+
+#: crates/greycard-ui/src/keys.rs
+#, fuzzy
+msgid "Geotag the selected frames from a GPX track"
+msgstr "확인 후 선택한 사진 삭제"
 
 #: crates/greycard-ui/src/keys.rs
 msgid "Delete the selected frames, after a confirmation"
@@ -7243,6 +7350,189 @@ msgstr "필터를 {name}(으)로 저장했습니다"
 msgid "deleted the saved filter {name}"
 msgstr "버전 '{name}'을(를) 삭제했습니다"
 
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "{n} m"
+msgstr "사진 {n}장"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "{n} km"
+msgstr "사진 {n}장"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "As the camera recorded it"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "This computer's"
+msgstr "이 카메라"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "1 hour"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "{n} min"
+msgstr "섹션 {n}개"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "{n} s from a point"
+msgstr "사진 {n}장이 들어갑니다"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "{n} min from a point"
+msgstr "사진 {n}장이 들어갑니다"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "Geotag {} from GPX"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "Geotag {n} frame from GPX"
+msgid_plural "Geotag {n} frames from GPX"
+msgstr[0] "{}에서 사진 {n}장 제거"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "{n} frame says no zone and is read at this computer's."
+msgid_plural "{n} frames say no zone and are read at this computer's."
+msgstr[0] ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid ""
+"The frames' cameras said more than one zone: {zones}. The sheet opens on the "
+"first; \"As the camera recorded it\" reads each frame in its own."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "{n} frame says its camera's clock was at {zone}, not the zone chosen."
+msgid_plural ""
+"{n} frames say their camera's clock was at {zone}, not the zone chosen."
+msgstr[0] ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "Choose a GPX track to match the frames to."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#: crates/greycard-ui/src/panel/time_shift.rs
+msgid "Type the difference as +1:00:00 or -0:05:00, or as 1h, 5m, -30s"
+msgstr "차이를 +1:00:00, -0:05:00 또는 1h, 5m, -30s 형식으로 입력하십시오"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid ""
+"{n} of {m} frames match. {k} are outside the track and stay as they are."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid ""
+"{matched}\n"
+"{n} of the matches already have a position and keep it."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid ""
+"{matched}\n"
+"{n} of the matches already have a position, which will be replaced."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "{n} match left out by hand stays as it is."
+msgid_plural "{n} matches left out by hand stay as they are."
+msgstr[0] ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "{n} replaced position moves more than {d}; its line is marked !"
+msgid_plural ""
+"{n} replaced positions move more than {d}; their lines are marked !"
+msgstr[0] ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "{gap}; moves its position {d}"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "{gap}; replaces its position"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "has a position {d} from the track's"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "has a position"
+msgstr "위치"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "left out; click to put back"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "no point within {t}"
+msgstr "{}에 이미지가 없습니다"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "no capture time"
+msgstr "촬영 시간"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "{name} has no capture time to set the clock by"
+msgstr "{name}: 촬영 시간을 이동했습니다"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "Type the time the clock shows, as 14:05:20"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "Clock correction set to {field}"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "Choose GPX tracks"
+msgstr ""
+
+#. The file chooser's filter name for GPX files
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "GPX tracks"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "{name} would not read: {e}"
+msgstr "{}을(를) 만들 수 없습니다({e})"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "{names}, {n} point, {span}"
+msgid_plural "{names}, {n} points, {span}"
+msgstr[0] ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "Geotagged {n} frame"
+msgid_plural "Geotagged {n} frames"
+msgstr[0] "사진 {n}장 가져오기 완료"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "Replaced the position on {n} frame"
+msgid_plural "Replaced the position on {n} frames"
+msgstr[0] "{what}을(를) 사진 {n}장에 붙여넣었습니다"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "Kept the image's position on {n} frame"
+msgid_plural "Kept the image's position on {n} frames"
+msgstr[0] "사진 {n}장의 촬영 시간 이동"
+
 #. History: the raw handed to another app by Edit in
 #: crates/greycard-ui/src/panel/history.rs
 #, fuzzy
@@ -8438,6 +8728,32 @@ msgid "looking for this person: {looked} of {n} picture looked at"
 msgid_plural "looking for this person: {looked} of {n} pictures looked at"
 msgstr[0] "이 사람을 찾는 중: 이미지 {n}장 중 {looked}장 확인"
 
+#: crates/greycard-ui/src/panel/position.rs
+#, fuzzy
+msgid "Position of {name} copied"
+msgstr "{name} 열기"
+
+#: crates/greycard-ui/src/panel/position.rs
+#, fuzzy
+msgid "Position copied"
+msgstr "위치"
+
+#: crates/greycard-ui/src/panel/position.rs
+#, fuzzy
+msgid "{name} has no position to copy"
+msgstr "{name}에는 비교할 버전이 없습니다"
+
+#: crates/greycard-ui/src/panel/position.rs
+#, fuzzy
+msgid "No position to copy"
+msgstr "복사할 항목이 없습니다."
+
+#: crates/greycard-ui/src/panel/position.rs
+#, fuzzy
+msgid "Position of {name} pasted on {n} frame"
+msgid_plural "Position of {name} pasted on {n} frames"
+msgstr[0] "{name}을(를) 사진 {n}장에 적용"
+
 #. Fills {place} in 'Moved N sidecars {place}'
 #: crates/greycard-ui/src/panel/prefs.rs
 msgid "beside their raws"
@@ -9060,10 +9376,6 @@ msgid "{}: taken {camera} by its camera's clock, {} now (shifted {}){others}"
 msgstr "{0}: 카메라 시계로 {camera}에 촬영, 현재 {1}({2} 이동됨){others}"
 
 #: crates/greycard-ui/src/panel/time_shift.rs
-msgid "Type the difference as +1:00:00 or -0:05:00, or as 1h, 5m, -30s"
-msgstr "차이를 +1:00:00, -0:05:00 또는 1h, 5m, -30s 형식으로 입력하십시오"
-
-#: crates/greycard-ui/src/panel/time_shift.rs
 msgid "{} has no capture time to set from: shift it by a difference instead"
 msgstr "{}에는 기준이 되는 촬영 시간이 없습니다: 대신 차이로 이동하십시오"
 
@@ -9611,6 +9923,11 @@ msgid "the time shift"
 msgstr "시간 이동"
 
 #: crates/greycard-ui/src/rows.rs
+#, fuzzy
+msgid "the position"
+msgstr "위치"
+
+#: crates/greycard-ui/src/rows.rs
 msgid "the turn"
 msgstr "돌리기"
 
@@ -9680,6 +9997,12 @@ msgstr[0] ""
 msgid "{n} time shift"
 msgid_plural "{n} time shifts"
 msgstr[0] "시간 이동 {n}건"
+
+#: crates/greycard-ui/src/rows.rs
+#, fuzzy
+msgid "{n} position"
+msgid_plural "{n} positions"
+msgstr[0] "섹션 {n}개"
 
 #: crates/greycard-ui/src/rows.rs
 msgid "{n} turn"
@@ -9768,6 +10091,12 @@ msgstr[0] "다시 실행이 적용되지 않았습니다"
 msgid "the time shift was not applied to it"
 msgid_plural "the time shift was not applied to them"
 msgstr[0] "시간 이동이 적용되지 않았습니다"
+
+#: crates/greycard-ui/src/rows.rs
+#, fuzzy
+msgid "the position was not applied to it"
+msgid_plural "the position was not applied to them"
+msgstr[0] "붙여넣기가 적용되지 않았습니다"
 
 #: crates/greycard-ui/src/rows.rs
 msgid "the turn was not applied to it"
@@ -10038,6 +10367,17 @@ msgstr "촬영 시간 {}"
 #: crates/greycard-ui/src/tags.rs
 msgid "Capture time as the camera set it"
 msgstr "카메라가 기록한 촬영 시간"
+
+#. The undo list's name for a position pasted or geotagged
+#: crates/greycard-ui/src/tags.rs
+#, fuzzy
+msgid "Position set"
+msgstr "위치"
+
+#: crates/greycard-ui/src/tags.rs
+#, fuzzy
+msgid "No position"
+msgstr "변경 없음"
 
 #: crates/greycard-ui/src/tags.rs
 msgid "No title"

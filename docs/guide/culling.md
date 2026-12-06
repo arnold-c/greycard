@@ -72,6 +72,82 @@ time puts the frames in their new places, and the Date column counts
 them on their new day. Frames the index does not hold keep their
 place.
 
+### Geotag from a GPX track
+
+With a GPX file from a GPS logger or a phone's tracker, select the
+frames it covers, right-click one, and choose **Geotag from GPX...**.
+**Choose files...** picks one track or several; the line beside it
+says when the track starts and ends, in UTC.
+
+**Camera time zone** is the zone the camera's clock was on. The sheet
+starts on the zone the first frame's camera recorded: most cameras
+since 2016 write it, and it is right even when the camera was left on
+summer time. If the frames' cameras recorded more than one, a red line
+names them; **As the camera recorded it** then takes each frame's own.
+A frame that says none is read at **This computer's**, taken at each
+frame's own date. Or choose a zone; a red line says when the frames'
+cameras said another. Each frame's line shows its time and the zone
+its camera said.
+
+**Clock correction** is for a clock that was off, in the form **Shift
+capture time** takes. If you photographed a clock during the shoot (a
+phone, or the GPS logger's screen), switch on **Correct from a photo of
+a clock**, choose that frame, type the time the clock in it shows, and
+**Set** works the correction out. It sets the correction, not the
+zone. **Match within** is how near in time a point must be
+(five minutes to start). A frame taken between two points within that
+time is placed between them; one with a point on one side only takes
+that point; one with none stays as it was. A track has a point every
+few seconds, so a wrong zone often still matches, at another place
+along the route: the time axis is how to tell.
+
+The track is drawn north up, with a dot for each frame on it. Under it
+the time axis lays the track (a bar, a gap where the logger stopped)
+and the frames (a tick each) on one line of time: blue for a frame
+placed, grey for one keeping its position, red for one off the track.
+If the ticks sit together past an end of the bar, the zone or the
+correction is out by about that much. Point at a frame's line to light
+its dot and its tick in yellow; point at a dot to light its line, or
+click it to keep the line lit and scroll the list to it. The line of a frame left as it is sits
+on an orange band.
+
+The drawing opens on the part of the track where the frames were
+taken, so a track recorded all day does not shrink the frames to a few
+pixels. Right under the axis, a bar on the same time picks the part of
+the track drawn: drag the thumb to move along the track, drag an end of
+the thumb or turn the wheel over the bar to zoom, and double-click to
+see the whole again. The wheel over the drawing zooms too, about the
+place on the track you point at. From the keyboard, Tab to the bar (or click it),
+then the arrows move along, + and − zoom, and Home and End go to the
+ends. **Show the whole track**, under the bar, zooms out to the whole
+recording; from there, or any view wider than the frames', the same
+button reads **Zoom to the frames** and goes back. With no frame on
+the track the drawing opens on the whole, and the button is greyed.
+
+The sheet says how many frames match, how many are outside the track,
+and how many already have a position, which they keep unless **Replace
+existing positions** is on; each frame's line says what will happen to
+it. A line on a blue band is a frame Geotag will write: click it to
+leave that frame out, and click it again to put it back. A frame that
+has a position says how far the track's place is from it; one whose
+position would move more than 50 m is marked with a red **!**, as worth
+a look before you replace it. Nothing is
+written until **Geotag**, and Ctrl+Z takes the whole run back.
+
+A frame's position is the one set here, or else one another tool wrote
+in its `.xmp`, or else its camera's GPS. The METADATA section shows it
+under Country. **Copy position** on the frame menu takes the position
+of the frame right-clicked; **Paste position** puts it on the
+selection; **Clear position** leaves the frame with no position at
+all: none shown, and none in its exports, not even its camera's GPS or
+another tool's from its `.xmp` (both stay in their files; Ctrl+Z or
+Paste position gives the frame a position again). The position goes
+into the `.xmp` with
+**Write XMP sidecars** on, and into every export's EXIF unless the
+export's **Metadata** is **None**. Copy position, Paste position, and
+Geotag from GPX... can be given keys in **Settings** > **Keys**; they
+have none to start.
+
 ### How they show
 
 Small badges over each thumbnail show the flag, the stars and the
