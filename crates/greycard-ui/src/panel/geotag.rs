@@ -1071,6 +1071,9 @@ mod tests {
         let app = window(1);
         let (state, _worker) = state_for(&app, vec![raw.clone()]);
         app.invoke_select(0);
+        // The METADATA line read the XMP of the frame on screen as it
+        // was chosen; let that go, as for a frame chosen and not shown.
+        crate::panel::position::moved(&mut state.borrow_mut(), &[0]);
         app.set_geotag_zones(ModelRc::new(VecModel::from(zone_names())));
         app.set_geotag_within_index(WITHINS.iter().position(|&s| s == WITHIN).unwrap() as i32);
         let unread = open(&mut state.borrow_mut(), &app).expect("a frame to geotag");
