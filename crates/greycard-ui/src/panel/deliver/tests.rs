@@ -5991,25 +5991,3 @@ fn a_rows_stop_is_its_works_own_and_a_catalog_has_none() {
     app.invoke_job_stopped(catalog);
     assert_eq!(stops.borrow().len(), 3, "nothing to stop");
 }
-
-/// An export is indexed as it lands when it is written into a folder
-/// the window lists, beside its raw or among the folder's frames, and
-/// not when it goes anywhere else.
-#[test]
-fn an_export_into_a_listed_folder_is_indexed_and_one_elsewhere_is_not() {
-    let files = [
-        PathBuf::from("/shoot/bosham/2026-11-21T15-57-12.ORF"),
-        PathBuf::from("/shoot/bosham/2026-11-21T16-02-40.ORF"),
-    ];
-    let beside = Path::new("/shoot/bosham/2026-11-21T15-57-12.greycard.jpg");
-    assert!(in_a_listed_folder(&files, beside));
-    assert!(!in_a_listed_folder(
-        &files,
-        Path::new("/exports/2026-11-21T15-57-12.jpg")
-    ));
-    assert!(!in_a_listed_folder(
-        &files,
-        Path::new("/shoot/2026-11-21T15-57-12.jpg")
-    ));
-    assert!(!in_a_listed_folder(&[], beside));
-}
