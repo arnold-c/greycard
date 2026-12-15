@@ -43,7 +43,10 @@ them) stay, so the file the two tools share keeps that tool's word for
 that tool. Whether the tags are ours is read from the file's
 `greycard:Position` being a place, not merely there, so a second save
 over our `none` does not take theirs. Read back, `none` is withheld,
-and `gps_beside` gives no position for such a file.
+and `gps_beside` gives no position for such a file. Theirs that a
+place of ours went over before the clear are written back from
+`greycard:OtherGPS` ([the GPX note](geotagging-from-a-gpx-track.md)), so a clear after a paste leaves the
+file with their word as it was before the paste.
 
 ## In an export
 

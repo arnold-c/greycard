@@ -44,6 +44,14 @@ GPS tags are greycard's to rewrite or take out only while the frame has
 a position here or the file carries `greycard:Position`, the time
 shift's rule for the dates (§354). A clear here then takes greycard's
 tags out, and a digiKam position stands until one is set here.
+
+A place set here over another tool's tags keeps theirs, as written,
+in `greycard:OtherGPS` (`GPSLatitude=50,49.776720N;...`, one a tag),
+and when the place goes, undone to nothing said here or cleared, their
+tags are written back from it and it goes. Before, a paste over a
+digiKam frame and an undo left the file with no GPS at all: digiKam's
+word was lost for digiKam too. A second place over the first carries
+the kept tags on, so only the first place's write ever takes them.
 `Packet::gps` reads the tags apart for the window, through §895's
 `exif::Position::from_xmp`, so the window and the export read one
 coordinate the same way.

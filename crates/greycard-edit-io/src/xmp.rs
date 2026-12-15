@@ -75,6 +75,9 @@
 //! position is set here. A position withheld here (Clear position)
 //! writes `greycard:Position` as `none`: ours go, another tool's stay in
 //! the file for that tool, and greycard shows and exports none of them.
+//! Another tool's that a place set here goes over are kept as written
+//! in `greycard:OtherGPS`, and put back when the place goes, undone or
+//! withheld, so that tool's word is never lost from the file.
 //! Another tool's is read apart, to be shown as the frame's position
 //! ([`Packet::gps`]) and, on the export's worker, exported
 //! ([`position_beside`]), while none is set or withheld here; and never
@@ -179,10 +182,14 @@ enum Prop {
     GpsLongitude,
     GpsAltitudeRef,
     GpsAltitude,
+    /// Another tool's GPS tags as they were before a position set here
+    /// was written over them, under greycard's own namespace: put back
+    /// when the position goes.
+    OtherGps,
 }
 
 impl Prop {
-    const ALL: [Prop; 21] = [
+    const ALL: [Prop; 22] = [
         Prop::Rating,
         Prop::Label,
         Prop::Flag,
@@ -204,6 +211,7 @@ impl Prop {
         Prop::GpsLongitude,
         Prop::GpsAltitudeRef,
         Prop::GpsAltitude,
+        Prop::OtherGps,
     ];
 
     /// The location's four.
@@ -212,7 +220,7 @@ impl Prop {
     fn ns(self) -> &'static str {
         match self {
             Prop::Rating | Prop::Label | Prop::CreateDate => XMP,
-            Prop::Flag | Prop::TimeShift | Prop::Position => GREYCARD,
+            Prop::Flag | Prop::TimeShift | Prop::Position | Prop::OtherGps => GREYCARD,
             Prop::Orientation => TIFF,
             Prop::DateTimeOriginal
             | Prop::GpsVersionId
@@ -262,6 +270,7 @@ impl Prop {
             Prop::GpsLongitude => "GPSLongitude",
             Prop::GpsAltitudeRef => "GPSAltitudeRef",
             Prop::GpsAltitude => "GPSAltitude",
+            Prop::OtherGps => "OtherGPS",
         }
     }
 
@@ -291,7 +300,8 @@ impl Prop {
         )
     }
 
-    /// One of EXIF's GPS tags, written only while the position is ours.
+    /// One of EXIF's GPS tags, or greycard's keeping of another tool's:
+    /// written only while the position is ours ([`GpsWrite::of`]).
     fn is_gps(self) -> bool {
         matches!(
             self,
@@ -300,6 +310,7 @@ impl Prop {
                 | Prop::GpsLongitude
                 | Prop::GpsAltitudeRef
                 | Prop::GpsAltitude
+                | Prop::OtherGps
         )
     }
 
@@ -355,8 +366,15 @@ fn is_hierarchical(ns: Option<&str>, name: &str) -> bool {
 /// The scalar a property should be written as, or None when the meta
 /// says nothing under it. `when` is the capture time to write to the
 /// three dates, in EXIF's form, when they are to be written at all
-/// ([`dates_for`]).
-fn scalar_value(prop: Prop, meta: &Meta, turn: Option<Turn>, when: Option<&str>) -> Option<String> {
+/// ([`dates_for`]); `gps` what the GPS tags say, when they are ours
+/// to write ([`GpsWrite::of`]).
+fn scalar_value(
+    prop: Prop,
+    meta: &Meta,
+    turn: Option<Turn>,
+    when: Option<&str>,
+    gps: &GpsWrite,
+) -> Option<String> {
     match prop {
         Prop::TimeShift => (meta.time_shift != 0).then(|| meta.time_shift.to_string()),
         Prop::DateTimeOriginal | Prop::CreateDate | Prop::DateCreated => {
@@ -390,16 +408,51 @@ fn scalar_value(prop: Prop, meta: &Meta, turn: Option<Turn>, when: Option<&str>)
             Place::At(p) => position_text(p),
             Place::Withheld => WITHHELD.into(),
         }),
-        Prop::GpsVersionId => set_here(meta).map(|_| GPS_VERSION.into()),
-        Prop::GpsLatitude => set_here(meta).map(|p| degrees_minutes(p.lat(), 'N', 'S')),
-        Prop::GpsLongitude => set_here(meta).map(|p| degrees_minutes(p.lon(), 'E', 'W')),
-        Prop::GpsAltitudeRef => set_here(meta)
-            .and_then(Position::alt)
-            .map(|a| if a < 0.0 { "1" } else { "0" }.into()),
-        Prop::GpsAltitude => set_here(meta)
-            .and_then(Position::alt)
-            .map(|a| format!("{}/1000", (a.abs() * 1e3).round() as i64)),
+        Prop::GpsVersionId => gps.tags.version.clone(),
+        Prop::GpsLatitude => gps.tags.lat.clone(),
+        Prop::GpsLongitude => gps.tags.lon.clone(),
+        Prop::GpsAltitudeRef => gps.tags.alt_ref.clone(),
+        Prop::GpsAltitude => gps.tags.alt.clone(),
+        Prop::OtherGps => gps.kept.as_ref().map(GpsTags::text),
         _ => None,
+    }
+}
+
+/// What a write puts in the GPS tags, while they are ours, and what it
+/// keeps of another tool's in `greycard:OtherGPS`.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+struct GpsWrite {
+    tags: GpsTags,
+    kept: Option<GpsTags>,
+}
+
+impl GpsWrite {
+    /// The GPS tags written for `meta` over the packet `file` (none for
+    /// a new file), or None where they are another tool's and are left
+    /// as they are: while no place is set here and the file holds none
+    /// of ours. A place set here goes in the tags, and another tool's
+    /// that it goes over are kept, so they come back as they were when
+    /// the place goes again (undone, or cleared, which leaves another
+    /// tool's in the file as it always has); with nothing of theirs to
+    /// put back, the tags go with ours.
+    fn of(meta: &Meta, file: Option<&Packet>) -> Option<GpsWrite> {
+        let ours_on_file = file.is_some_and(|p| matches!(p.meta.position, Some(Place::At(_))));
+        let theirs = match file {
+            Some(p) if ours_on_file => p.gps_kept.clone(),
+            Some(p) => Some(p.gps_said.clone()).filter(|t| *t != GpsTags::default()),
+            None => None,
+        };
+        match set_here(meta) {
+            Some(p) => Some(GpsWrite {
+                tags: GpsTags::of(p),
+                kept: theirs,
+            }),
+            None if ours_on_file => Some(GpsWrite {
+                tags: theirs.unwrap_or_default(),
+                kept: None,
+            }),
+            None => None,
+        }
     }
 }
 
@@ -465,7 +518,10 @@ pub struct Packet {
     present: u32,
     /// EXIF's GPS tags as the packet gives them, each as written: what
     /// [`Packet::gps`] makes a position of.
-    gps_said: GpsSaid,
+    gps_said: GpsTags,
+    /// Another tool's GPS tags that a position set here went over
+    /// (`greycard:OtherGPS`), to be put back when it goes.
+    gps_kept: Option<GpsTags>,
     /// The number `xmp:Rating` gave, rounded and before it was held to
     /// the stars or read as a reject, when it gave one.
     rating_said: Option<i64>,
@@ -567,14 +623,69 @@ impl Packet {
     }
 }
 
-/// The GPS tags a packet carried, unread: another tool's word on the
-/// position, or ours beside `greycard:Position`.
+/// The GPS tags a packet carried, each as written: another tool's word
+/// on the position, or ours beside `greycard:Position`.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
-struct GpsSaid {
+struct GpsTags {
+    version: Option<String>,
     lat: Option<String>,
     lon: Option<String>,
     alt: Option<String>,
     alt_ref: Option<String>,
+}
+
+impl GpsTags {
+    /// The tags greycard writes for `p`: EXIF 2.3's version, and an
+    /// altitude's two only when it has one.
+    fn of(p: Position) -> GpsTags {
+        GpsTags {
+            version: Some(GPS_VERSION.into()),
+            lat: Some(degrees_minutes(p.lat(), 'N', 'S')),
+            lon: Some(degrees_minutes(p.lon(), 'E', 'W')),
+            alt: p
+                .alt()
+                .map(|a| format!("{}/1000", (a.abs() * 1e3).round() as i64)),
+            alt_ref: p.alt().map(|a| if a < 0.0 { "1" } else { "0" }.into()),
+        }
+    }
+
+    /// Each tag and its text, by the tag's name.
+    fn named(&self) -> [(Prop, &Option<String>); 5] {
+        [
+            (Prop::GpsVersionId, &self.version),
+            (Prop::GpsLatitude, &self.lat),
+            (Prop::GpsLongitude, &self.lon),
+            (Prop::GpsAltitude, &self.alt),
+            (Prop::GpsAltitudeRef, &self.alt_ref),
+        ]
+    }
+
+    /// As `greycard:OtherGPS` keeps them: `GPSLatitude=50,49.7N`, one
+    /// a tag, split by `;`, in the order of [`GpsTags::named`].
+    fn text(&self) -> String {
+        self.named()
+            .into_iter()
+            .filter_map(|(prop, text)| Some(format!("{}={}", prop.name(), text.as_deref()?)))
+            .collect::<Vec<_>>()
+            .join(";")
+    }
+
+    /// [`GpsTags::text`] read back; none where it names no tag.
+    fn read(text: &str) -> Option<GpsTags> {
+        let mut tags = GpsTags::default();
+        for (name, value) in text.split(';').filter_map(|part| part.split_once('=')) {
+            let value = Some(value.to_string());
+            match prop_of(Some(EXIF), name.trim()) {
+                Some(Prop::GpsVersionId) => tags.version = value,
+                Some(Prop::GpsLatitude) => tags.lat = value,
+                Some(Prop::GpsLongitude) => tags.lon = value,
+                Some(Prop::GpsAltitude) => tags.alt = value,
+                Some(Prop::GpsAltitudeRef) => tags.alt_ref = value,
+                _ => {}
+            }
+        }
+        (tags != GpsTags::default()).then_some(tags)
+    }
 }
 
 impl Packet {
@@ -912,7 +1023,8 @@ fn put(packet: &mut Packet, prop: Prop, value: &str, flag_is_ours: &mut bool) {
         Prop::GpsLongitude => packet.gps_said.lon = Some(trimmed.to_string()),
         Prop::GpsAltitude => packet.gps_said.alt = Some(trimmed.to_string()),
         Prop::GpsAltitudeRef => packet.gps_said.alt_ref = Some(trimmed.to_string()),
-        Prop::GpsVersionId => {}
+        Prop::GpsVersionId => packet.gps_said.version = Some(trimmed.to_string()),
+        Prop::OtherGps => packet.gps_kept = GpsTags::read(trimmed),
     }
 }
 
@@ -1063,13 +1175,11 @@ pub fn write_dated(
     // the file says we wrote them; otherwise they are another tool's.
     // A position withheld here (`greycard:Position` of `none`) takes
     // ours out and leaves another tool's as they are, so the file it
-    // shares with digiKam or darktable keeps their word.
-    let ours_on_file = carries(Prop::Position)
-        && read(xml)
-            .ok()
-            .and_then(|p| p.meta.position)
-            .is_some_and(|p| matches!(p, Place::At(_)));
-    let gps = set_here(meta).is_some() || ours_on_file;
+    // shares with digiKam or darktable keeps their word; one of theirs
+    // a place of ours went over comes back.
+    let gps_write = GpsWrite::of(meta, read(xml).ok().as_ref());
+    let gps = gps_write.is_some();
+    let gps_write = gps_write.unwrap_or_default();
     // The one that already carries a property of ours, so a second
     // description with a `crs:` block in it is not where a rating
     // lands.
@@ -1105,7 +1215,7 @@ pub fn write_dated(
         };
         if prop.scalar()
             && !done[prop.index()]
-            && let Some(value) = scalar_value(prop, meta, turn, when)
+            && let Some(value) = scalar_value(prop, meta, turn, when, &gps_write)
         {
             let value = with_tail(prop, value, a.value());
             splices.push((a.range_value(), escape(&value, true)));
@@ -1129,7 +1239,7 @@ pub fn write_dated(
             }
         } else if let Some(text) = text
             && child.children().count() == 1
-            && let Some(value) = scalar_value(prop, meta, turn, when)
+            && let Some(value) = scalar_value(prop, meta, turn, when, &gps_write)
         {
             let value = with_tail(prop, value, text.text().unwrap_or_default());
             splices.push((text.range(), escape(&value, false)));
@@ -1184,7 +1294,13 @@ pub fn write_dated(
             continue;
         }
         let mut bind = |uri: &str, want: &str| bound(target, &mut decls, uri, want);
-        if let Some(text) = element(prop, meta, turn, when, &mut bind, &inner) {
+        let said = Said {
+            meta,
+            turn,
+            when,
+            gps: &gps_write,
+        };
+        if let Some(text) = element(prop, &said, &mut bind, &inner) {
             body.push('\n');
             body.push_str(&inner);
             body.push_str(&text);
@@ -1250,6 +1366,13 @@ pub fn fresh_dated(
     const INDENT: &str = "   ";
     let when = dates_for(meta, taken, false);
     let when = when.as_deref();
+    let gps = GpsWrite::of(meta, None).unwrap_or_default();
+    let said = Said {
+        meta,
+        turn,
+        when,
+        gps: &gps,
+    };
     let mut decls: Vec<(String, String)> = Vec::new();
     let mut body = String::new();
     for prop in Prop::ALL {
@@ -1259,7 +1382,7 @@ pub fn fresh_dated(
             }
             want.to_string()
         };
-        if let Some(text) = element(prop, meta, turn, when, &mut bind, INDENT) {
+        if let Some(text) = element(prop, &said, &mut bind, INDENT) {
             body.push('\n');
             body.push_str(INDENT);
             body.push_str(&text);
@@ -1293,19 +1416,26 @@ fn ours(desc: &roxmltree::Node<'_, '_>) -> bool {
         })
 }
 
+/// What a write says, as [`scalar_value`] takes it.
+struct Said<'a> {
+    meta: &'a Meta,
+    turn: Option<Turn>,
+    when: Option<&'a str>,
+    gps: &'a GpsWrite,
+}
+
 /// One property as an element. `bind` hands back the prefix to use
 /// for a namespace and records a declaration when the caller has to
 /// add one.
 fn element(
     prop: Prop,
-    meta: &Meta,
-    turn: Option<Turn>,
-    when: Option<&str>,
+    said: &Said<'_>,
     bind: &mut impl FnMut(&str, &str) -> String,
     indent: &str,
 ) -> Option<String> {
+    let meta = said.meta;
     if prop.scalar() {
-        let value = scalar_value(prop, meta, turn, when)?;
+        let value = scalar_value(prop, meta, said.turn, said.when, said.gps)?;
         let name = format!("{}:{}", bind(prop.ns(), prop.prefix()), prop.name());
         return Some(format!("<{name}>{}</{name}>", escape(&value, false)));
     }
@@ -2721,7 +2851,7 @@ mod tests {
             "{over}"
         );
         assert!(over.contains(r#"exif:GPSVersionID="2.3.0.0""#), "{over}");
-        assert!(!over.contains("GPSAltitude"), "{over}");
+        assert!(!over.contains("exif:GPSAltitude"), "{over}");
         assert!(over.contains("GPSMapDatum"), "{over}");
         assert_eq!(meta_of(&over).position, ours.position);
         assert_eq!(read(&over).unwrap().gps(), set_here(&ours));
@@ -2759,6 +2889,59 @@ mod tests {
             back.contains(r#"exif:GPSLatitude="1,30.000000N""#),
             "{back}"
         );
+    }
+
+    /// Another tool's GPS that a place set here goes over is kept beside
+    /// it, and comes back as it was when the place goes: undone to
+    /// nothing said here, or withheld (jessolmstead/greycard#619). A
+    /// second place over the first keeps theirs still, and so does a
+    /// place set again over a withheld one.
+    #[test]
+    fn another_tools_gps_comes_back_when_the_place_set_here_goes() {
+        let theirs = read(DIGIKAM).unwrap();
+        let said = |xml: &str| read(xml).unwrap().gps_said;
+        let over = write(DIGIKAM, &placed(1.5, 2.5, None), None).unwrap();
+        assert!(
+            over.contains(
+                "<greycard:OtherGPS>GPSVersionID=2.0.0.0;GPSLatitude=50,49.776720N;\
+                 GPSLongitude=0,51,25.5744W;GPSAltitude=32/10;GPSAltitudeRef=1</greycard:OtherGPS>"
+            ),
+            "{over}"
+        );
+        assert_eq!(read(&over).unwrap().gps(), Position::new(1.5, 2.5, None));
+        let again = write(&over, &placed(3.5, 4.5, Some(10.0)), None).unwrap();
+        assert_eq!(
+            write(&again, &placed(3.5, 4.5, Some(10.0)), None).unwrap(),
+            again,
+            "written again, nothing moves"
+        );
+        for gone in [unplaced(), withheld()] {
+            let back = write(&again, &gone, None).unwrap();
+            assert_eq!(said(&back), theirs.gps_said, "{back}");
+            assert!(!back.contains("OtherGPS"), "{back}");
+            assert!(back.contains("GPSMapDatum"), "{back}");
+            assert_eq!(meta_of(&back), gone);
+            // A second write leaves theirs where they are.
+            assert_eq!(said(&write(&back, &gone, None).unwrap()), theirs.gps_said);
+        }
+        let held = write(&again, &withheld(), None).unwrap();
+        let placed_again = write(&held, &placed(1.5, 2.5, None), None).unwrap();
+        let undone = write(&placed_again, &unplaced(), None).unwrap();
+        assert_eq!(said(&undone), theirs.gps_said, "{undone}");
+        // Over none of theirs, nothing is kept, and the tags go with ours.
+        let ours = fresh(&placed(1.5, 2.5, None), None);
+        assert!(!ours.contains("OtherGPS"), "{ours}");
+        assert!(!write(&ours, &unplaced(), None).unwrap().contains("GPS"));
+    }
+
+    /// What `greycard:OtherGPS` keeps reads back as it was written; a
+    /// text that names no tag is nothing kept.
+    #[test]
+    fn the_gps_kept_reads_back_as_written() {
+        let tags = read(DIGIKAM).unwrap().gps_said;
+        assert_eq!(GpsTags::read(&tags.text()), Some(tags));
+        assert_eq!(GpsTags::read(""), None);
+        assert_eq!(GpsTags::read("GPSMapDatum=WGS-84;nonsense"), None);
     }
 
     #[test]
