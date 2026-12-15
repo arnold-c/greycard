@@ -364,33 +364,6 @@ export struct GeotagRow {
     far: bool,
 }
 
-/// A segment of the track on the Geotag sheet's time axis: its first
-/// and last points, each a share of the axis's width.
-export struct GeotagBar {
-    from: float,
-    to: float,
-}
-
-/// A frame on the Geotag sheet's time axis: its share of the width,
-/// what a geotag does to it (0 placed, 1 keeps its position, 2 not
-/// on the track, 3 further off than the axis reaches, at its end), and
-/// its line on the sheet.
-export struct GeotagTick {
-    at: float,
-    mark: int,
-    row: int,
-}
-
-/// A frame on the Geotag sheet's drawing of the track: where, in the
-/// drawing's pixels, its line on the sheet, and whether it keeps the
-/// position it has rather than taking the track's.
-export struct GeotagMark {
-    x: float,
-    y: float,
-    row: int,
-    kept: bool,
-}
-
 /// A keyword on the selection, in the METADATA section: the word, and
 /// whether every frame chosen carries it (one on only some is dimmed).
 export struct KeywordChip {

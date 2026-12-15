@@ -99,35 +99,12 @@ zone. **Match within** is how near in time a point must be
 time is placed between them; one with a point on one side only takes
 that point; one with none stays as it was. A track has a point every
 few seconds, so a wrong zone often still matches, at another place
-along the route: the time axis is how to tell.
-
-The track is drawn north up, with a dot for each frame on it. Under it
-the time axis lays the track (a bar, a gap where the logger stopped)
-and the frames (a tick each) on one line of time: blue for a frame
-placed, grey for one keeping its position, red for one off the track.
-If the ticks sit together past an end of the bar, the zone or the
-correction is out by about that much. Point at a frame's line to light
-its dot and its tick in yellow; point at a dot to light its line, or
-click it to keep the line lit and scroll the list to it. The line of a frame left as it is sits
-on an orange band.
-
-The drawing opens on the part of the track where the frames were
-taken, so a track recorded all day does not shrink the frames to a few
-pixels. Right under the axis, a bar on the same time picks the part of
-the track drawn: drag the thumb to move along the track, drag an end of
-the thumb or turn the wheel over the bar to zoom, and double-click to
-see the whole again. The wheel over the drawing zooms too, about the
-place on the track you point at. From the keyboard, Tab to the bar (or click it),
-then the arrows move along, + and − zoom, and Home and End go to the
-ends. **Show the whole track**, under the bar, zooms out to the whole
-recording; from there, or any view wider than the frames', the same
-button reads **Zoom to the frames** and goes back. With no frame on
-the track the drawing opens on the whole, and the button is greyed.
+along the route.
 
 The sheet says how many frames match, how many are outside the track,
 and how many already have a position, which they keep unless **Replace
 existing positions** is on; each frame's line says what will happen to
-it. A line on a blue band is a frame Geotag will write: click it to
+it. The line of a frame left as it is sits on an orange band. A line on a blue band is a frame Geotag will write: click it to
 leave that frame out, and click it again to put it back. A frame that
 has a position says how far the track's place is from it; one whose
 position would move more than 50 m is marked with a red **!**, as worth

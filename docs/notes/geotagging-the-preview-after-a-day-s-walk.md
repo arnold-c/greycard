@@ -12,9 +12,9 @@ reading each line.
 
 ## A larger sheet
 
-The sheet is wider, 868 pixels, its drawing 820 by 220, and its type a
-step larger than the panels' (14 px for the settings and messages, 13
-for the lines and the axis, 18 for the title): it is read through, not
+The sheet is wider, 868 pixels, and its type a step larger than the
+panels' (14 px for the settings and messages, 13 for the lines, 18 for
+the title): it is read through, not
 glanced at. Its height is what it asks or the window less a margin,
 whichever is less, the frames' list giving up its room first, down to
 three lines.
@@ -42,15 +42,14 @@ nothing; with it off, a frame on the track that should not be placed
 (a photo of the car park the logger was left in) had no way out short
 of leaving the sheet and choosing again. Each line Geotag writes now
 sits on a blue band, and a click on it leaves its frame out: the band
-goes, the line says so, the count and the button drop by one, and its
-dot and tick turn grey, as a frame keeping its position does, since
-both stay as they are. A click on it again puts it back. A screen
+goes, the line says so, and the count and the button drop by one. A
+click on it again puts it back. A screen
 reader hears each line as a check, on while the frame is written.
 
 Leaving out is a fifth outcome of the plan (`Outcome::LeftOut`), laid
 over it by `geotag::leave_out` from the set of frames the sheet keeps,
-so the counts, the axis, the drawing and Geotag itself follow from the
-plan as they did. The set outlives every change of the fields: a zone
+so the counts, the lines and Geotag itself follow from the plan as
+they did. The set outlives every change of the fields: a zone
 tried, a correction typed or Replace turned on leaves out what was
 left out. A line Geotag would not write anyway, kept or off the
 track, takes no click.

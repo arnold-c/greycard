@@ -14,7 +14,7 @@ export { Theme, ScrollBars, LabelColumn, MenuFit } from "theme.slint";
 import { Tips, EdgeArrow, PanelButton, Segmented, Typing, SliderKeys, SliderHold, BrushFeather, ButtonKeys, Folds, ScrollPane, DragEdge, HeldKeys, SectionStack, SectionSlot, SectionDrag, FrameDrag } from "controls.slint";
 // The typed numbers are read on the Rust side (`entry.rs`).
 export { Typing, TypedNumber, SliderKeys, SliderHold, ButtonKeys, Names, Lists, MaskModels } from "controls.slint";
-import { CacheLine, GridHead, GridPlace, StripPlace, StripSpan, LightroomRoot, ReportLine, Pt, ScopeMark, WheelPoint, WheelGuide, Thumb, ThumbCell, MaskBox, MaskPick, PersonBox, CompareTile, FacetChip, RootChip, CollectionChip, CollectionChoice, CollectionHeld, SortMenu, RecentFolder, FolderRow, FolderTile, HistoryRow, SectionResets, LookRow, ProfileRow, MatchGroup, CarryRow, PresetRow, KeyRow, BindRow, ModelLine, KeywordChip, Fact, Renamed, PathLine, PartLine, FrameTexts, FrameMarks, QueueRow, Panes, TabPanes, SidebarEntry, JobRow, GeotagRow, GeotagBar, GeotagTick, GeotagMark } from "structs.slint";
+import { CacheLine, GridHead, GridPlace, StripPlace, StripSpan, LightroomRoot, ReportLine, Pt, ScopeMark, WheelPoint, WheelGuide, Thumb, ThumbCell, MaskBox, MaskPick, PersonBox, CompareTile, FacetChip, RootChip, CollectionChip, CollectionChoice, CollectionHeld, SortMenu, RecentFolder, FolderRow, FolderTile, HistoryRow, SectionResets, LookRow, ProfileRow, MatchGroup, CarryRow, PresetRow, KeyRow, BindRow, ModelLine, KeywordChip, Fact, Renamed, PathLine, PartLine, FrameTexts, FrameMarks, QueueRow, Panes, TabPanes, SidebarEntry, JobRow, GeotagRow } from "structs.slint";
 import { CullSection } from "panel/cull.slint";
 import { BesidePane } from "panel/beside.slint";
 import { AdjustmentsList, AdjustmentsSection } from "panel/mask.slint";
@@ -2790,22 +2790,6 @@ export component App inherits Window {
     in property <string> geotag-summary;
     in property <string> geotag-warning;
     in property <[GeotagRow]> geotag-rows: [];
-    in property <[GeotagBar]> geotag-bars: [];
-    in property <[GeotagTick]> geotag-ticks: [];
-    in property <string> geotag-axis-from;
-    in property <string> geotag-axis-to;
-    in property <bool> geotag-drawn: false;
-    in property <string> geotag-path;
-    in property <[GeotagMark]> geotag-marks: [];
-    in property <bool> geotag-framed: false;
-    in property <float> geotag-frames-from: 0;
-    in property <float> geotag-frames-to: 1;
-    in-out property <float> geotag-view-from: 0;
-    in-out property <float> geotag-view-to: 1;
-    in property <string> geotag-view-words;
-    callback geotag-viewed();
-    callback geotag-share-at(float, float) -> float;
-    in-out property <int> geotag-picked: -1;
     callback geotag-row-clicked(int);
     in property <[string]> geotag-clock-frames: [];
     in-out property <int> geotag-clock-index: 0;
@@ -7670,22 +7654,6 @@ export component App inherits Window {
         geotag-summary: root.geotag-summary;
         geotag-warning: root.geotag-warning;
         geotag-rows: root.geotag-rows;
-        geotag-bars: root.geotag-bars;
-        geotag-ticks: root.geotag-ticks;
-        geotag-axis-from: root.geotag-axis-from;
-        geotag-axis-to: root.geotag-axis-to;
-        geotag-drawn: root.geotag-drawn;
-        geotag-path: root.geotag-path;
-        geotag-marks: root.geotag-marks;
-        geotag-framed: root.geotag-framed;
-        geotag-frames-from: root.geotag-frames-from;
-        geotag-frames-to: root.geotag-frames-to;
-        geotag-view-from <=> root.geotag-view-from;
-        geotag-view-to <=> root.geotag-view-to;
-        geotag-view-words: root.geotag-view-words;
-        geotag-viewed => { root.geotag-viewed(); }
-        geotag-share-at(x, y) => { return root.geotag-share-at(x, y); }
-        geotag-picked <=> root.geotag-picked;
         geotag-row-clicked(row) => { root.geotag-row-clicked(row); }
         geotag-clock-frames: root.geotag-clock-frames;
         geotag-clock-index <=> root.geotag-clock-index;

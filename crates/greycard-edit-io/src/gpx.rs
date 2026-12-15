@@ -144,24 +144,6 @@ impl Track {
             .max()?;
         Some((first, last))
     }
-
-    /// The part of the track from `from` to `to` (milliseconds since the
-    /// epoch in UTC, both included): each segment cut to its points in
-    /// that time, a segment with none left out.
-    pub fn between(&self, from: i64, to: i64) -> Track {
-        Track {
-            segments: self
-                .segments
-                .iter()
-                .map(|s| {
-                    let start = s.partition_point(|p| p.at < from);
-                    let end = s.partition_point(|p| p.at <= to);
-                    s[start..end.max(start)].to_vec()
-                })
-                .filter(|s| !s.is_empty())
-                .collect(),
-        }
-    }
 }
 
 /// A `trkpt` as a point: none when it has no time that reads, or no
@@ -368,20 +350,6 @@ mod tests {
         assert_eq!(joined.points(), 2);
         assert_eq!(joined.span(), Some((AT, AT + 4000)));
         assert_eq!(Track::default().span(), None);
-    }
-
-    #[test]
-    fn a_part_of_a_track_is_its_points_in_that_time() {
-        let p = |s: i64| Point {
-            at: s * 1000,
-            position: Position::new(0.0, s as f64, None).unwrap(),
-        };
-        let track = Track::new([vec![p(0), p(10), p(20)], vec![p(30), p(40)]]);
-        let part = track.between(10_000, 30_000);
-        assert_eq!(part.segments(), [vec![p(10), p(20)], vec![p(30)]]);
-        assert_eq!(track.between(21_000, 29_000), Track::default());
-        assert_eq!(track.between(-1, 50_000), track);
-        assert_eq!(track.between(30_000, 10_000), Track::default());
     }
 
     #[test]

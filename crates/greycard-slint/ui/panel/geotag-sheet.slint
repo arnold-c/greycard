@@ -5,7 +5,7 @@
 // frame, before anything is written. Escape is Cancel.
 
 import { Theme } from "../theme.slint";
-import { GeotagRow, GeotagBar, GeotagTick, GeotagMark } from "../structs.slint";
+import { GeotagRow } from "../structs.slint";
 import { PanelButton, Switch, IconChoice, TextField, ScrollPane } from "../controls.slint";
 
 // The sheet's type, a step larger than the panels': it is read
@@ -23,189 +23,6 @@ component SettingName inherits Text {
     color: Theme.text;
     font-size: SheetText.body;
     vertical-alignment: center;
-}
-
-// The part of the track the drawing shows, over the span it can show:
-// a bar the length of that span, and on it a thumb over the part drawn.
-// The thumb dragged pans; an edge of it dragged, or the wheel over the
-// bar or the drawing, zooms; a press on the bar off the thumb centres the thumb there;
-// a double-click shows the whole span. Tab reaches it, and a press gives
-// it the keys: the arrows pan by a tenth of the part (with Shift, a
-// whole part), plus and minus or up and down zoom about its middle, and
-// Home and End go to either end; any other key is the sheet's. Each
-// move says `moved`, so the drawing follows the hand. The ends are
-// shares of the span, 0 to 1.
-component TrackWindow inherits Rectangle {
-    in-out property <float> from: 0;
-    in-out property <float> to: 1;
-    in property <string> label;
-    callback moved();
-    // The narrowest part, a share of the span: a day's recording is
-    // seen down to a quarter of an hour.
-    property <float> least: 0.01;
-    // How near an edge of the thumb, either side, a press takes the
-    // edge rather than the thumb.
-    property <length> grip: 6px;
-    // What a press holds: 0 the start, 1 the end, 2 the thumb, -1 none;
-    // and where the press was, and the ends then.
-    property <int> held: -1;
-    property <length> press-x;
-    property <float> press-from;
-    property <float> press-to;
-    property <length> start-x: root.from * root.width;
-    property <length> end-x: root.to * root.width;
-    property <bool> near-edge: abs(ta.mouse-x - root.start-x) <= root.grip
-        || abs(ta.mouse-x - root.end-x) <= root.grip;
-    property <bool> active: ta.has-hover || ta.pressed || fs.has-focus;
-    height: 16px;
-    // To a screen reader a slider, its value where the part starts;
-    // its increment and decrement pan by a tenth of the part.
-    accessible-role: slider;
-    accessible-label: root.label;
-    accessible-value: round(root.from * 100);
-    accessible-value-minimum: 0;
-    accessible-value-maximum: 100;
-    accessible-action-increment => { root.pan(root.from, root.to, (root.to - root.from) / 10); }
-    accessible-action-decrement => { root.pan(root.from, root.to, -(root.to - root.from) / 10); }
-    // The ends `f` to `t` moved by `by`, kept inside the span.
-    function pan(f: float, t: float, by: float) {
-        let w = t - f;
-        let start = clamp(f + by, 0, 1 - w);
-        root.place(start, start + w);
-    }
-    function place(f: float, t: float) {
-        root.from = f;
-        root.to = t;
-        root.moved();
-    }
-    // The part `factor` times as wide, about the share `at`, inside
-    // the span: the wheel over the drawing zooms with it too.
-    public function zoom(factor: float, at: float) {
-        let w = root.to - root.from;
-        // Within a hair of the whole, the whole: steps out and back in
-        // floats do not come back to 1 exactly.
-        let nw = w * factor > 0.999 ? 1 : clamp(w * factor, root.least, 1);
-        let pivot = clamp(at, root.from, root.to);
-        let start = clamp(pivot - (pivot - root.from) * nw / w, 0, 1 - nw);
-        root.place(start, start + nw);
-    }
-    // The keys: one step a press, the drawing made again each time.
-    fs := FocusScope {
-        key-pressed(e) => {
-            if (e.modifiers.control || e.modifiers.alt || e.modifiers.meta) {
-                return reject;
-            }
-            let w = root.to - root.from;
-            let step = e.modifiers.shift ? w : w / 10;
-            let middle = (root.from + root.to) / 2;
-            if (e.text == Key.LeftArrow) {
-                root.pan(root.from, root.to, -step);
-                return accept;
-            }
-            if (e.text == Key.RightArrow) {
-                root.pan(root.from, root.to, step);
-                return accept;
-            }
-            if (e.text == "+" || e.text == "=" || e.text == Key.UpArrow) {
-                root.zoom(0.8, middle);
-                return accept;
-            }
-            if (e.text == "-" || e.text == Key.DownArrow) {
-                root.zoom(1.25, middle);
-                return accept;
-            }
-            if (e.text == Key.Home) {
-                root.pan(root.from, root.to, -root.from);
-                return accept;
-            }
-            if (e.text == Key.End) {
-                root.pan(root.from, root.to, 1 - root.to);
-                return accept;
-            }
-            return reject;
-        }
-    }
-    Rectangle {
-        y: (root.height - self.height) / 2;
-        height: 6px;
-        border-radius: 3px;
-        background: Theme.border;
-    }
-    // The ring while it has the keys.
-    if fs.has-focus: Rectangle {
-        x: -2px;
-        y: -2px;
-        width: root.width + 4px;
-        height: root.height + 4px;
-        border-radius: 6px;
-        border-width: 2px;
-        border-color: Theme.focus-ring;
-    }
-    Rectangle {
-        x: root.start-x;
-        width: max(2 * root.grip, root.end-x - root.start-x);
-        border-radius: 4px;
-        background: ta.pressed && root.held >= 0 ? Theme.text-secondary
-            : root.active ? Theme.text-muted : Theme.border-strong;
-        // A grip at each end, which a press there drags to zoom.
-        for end in [0, 1]: Rectangle {
-            x: end == 0 ? 3px : parent.width - 5px;
-            y: 4px;
-            width: 2px;
-            height: parent.height - 8px;
-            background: Theme.surface;
-            opacity: 0.7;
-        }
-    }
-    ta := TouchArea {
-        mouse-cursor: root.held == 2 ? MouseCursor.grabbing
-            : root.held >= 0 || root.near-edge ? MouseCursor.ew-resize
-            : MouseCursor.grab;
-        pointer-event(e) => {
-            if (e.kind == PointerEventKind.cancel) {
-                root.held = -1;
-                return;
-            }
-            if (e.button != PointerEventButton.left) { return; }
-            if (e.kind == PointerEventKind.down) {
-                fs.focus();
-                let x = self.mouse-x;
-                if (abs(x - root.start-x) <= root.grip && abs(x - root.start-x) <= abs(x - root.end-x)) {
-                    root.held = 0;
-                } else if (abs(x - root.end-x) <= root.grip) {
-                    root.held = 1;
-                } else {
-                    if (x < root.start-x || x > root.end-x) {
-                        root.pan(root.from, root.to, x / root.width - (root.from + root.to) / 2);
-                    }
-                    root.held = 2;
-                }
-                root.press-x = x;
-                root.press-from = root.from;
-                root.press-to = root.to;
-            }
-            if (e.kind == PointerEventKind.up) {
-                root.held = -1;
-            }
-        }
-        moved => {
-            if (!self.pressed || root.held < 0) { return; }
-            let by = (self.mouse-x - root.press-x) / root.width;
-            if (root.held == 0) {
-                root.place(clamp(root.press-from + by, 0, root.to - root.least), root.to);
-            } else if (root.held == 1) {
-                root.place(root.from, clamp(root.press-to + by, root.from + root.least, 1));
-            } else {
-                root.pan(root.press-from, root.press-to, by);
-            }
-        }
-        scroll-event(e) => {
-            if (e.delta-y == 0px) { return reject; }
-            root.zoom(e.delta-y > 0px ? 0.8 : 1.25, self.mouse-x / root.width);
-            return accept;
-        }
-        double-clicked => { root.place(0, 1); }
-    }
 }
 
 export component GeotagSheet inherits Rectangle {
@@ -226,78 +43,11 @@ export component GeotagSheet inherits Rectangle {
     /// disagree; empty when they agree.
     in property <string> geotag-warning;
     in property <[GeotagRow]> geotag-rows;
-    /// The time axis: the track's segments and the frames, each a share
-    /// of its width, and the times in UTC at its two ends. The bar
-    /// under it spans the same time.
-    in property <[GeotagBar]> geotag-bars;
-    in property <[GeotagTick]> geotag-ticks;
-    in property <string> geotag-axis-from;
-    in property <string> geotag-axis-to;
-    /// Whether there is a track to draw, and the part of it shown drawn
-    /// in a box 820 by 220 pixels (`panel::geotag`'s `DRAWING`), as SVG
-    /// path commands in its pixels, empty where the part has no points;
-    /// and each frame found in that part marked in them.
-    in property <bool> geotag-drawn;
-    in property <string> geotag-path;
-    in property <[GeotagMark]> geotag-marks;
-    /// Whether frames were found on the track and take less than the
-    /// whole axis, and the part of the axis they take, its ends shares
-    /// of it (the whole where there is none): what the drawing opens on.
-    in property <bool> geotag-framed;
-    in property <float> geotag-frames-from;
-    in property <float> geotag-frames-to;
-    /// The part of the axis drawn, its ends shares of it; and that
-    /// part's times in UTC while it is less than the whole.
-    in-out property <float> geotag-view-from;
-    in-out property <float> geotag-view-to;
-    in property <string> geotag-view-words;
-    /// The part drawn moved: the track is shown again.
-    callback geotag-viewed();
-    /// Where on the axis, a share of it, the place `x`, `y` of the
-    /// drawing (in its pixels) is: the time of the point drawn nearest
-    /// it; below 0 with none.
-    callback geotag-share-at(float, float) -> float;
-    /// Whether the part drawn is the whole axis, give or take what steps
-    /// of the bar leave in floats.
-    property <bool> whole-seen: root.geotag-view-from < 0.0001 && root.geotag-view-to > 0.9999;
-    /// Whether the part drawn is wider than the frames' part, or with no
-    /// such part the whole: the button under the bar zooms to the frames
-    /// then, and otherwise out to the whole.
-    property <bool> zoomed-out: root.geotag-framed
-        ? root.geotag-view-to - root.geotag-view-from > root.geotag-frames-to - root.geotag-frames-from + 0.0001
-        : root.whole-seen;
-    /// The line under the pointer, or whose dot is: its tick and mark
-    /// are drawn in their own color, over the others; -1 for none.
-    property <int> geotag-hovered: -1;
-    /// The line whose dot was clicked: lit, and its line scrolled to,
-    /// until it is clicked again; -1 for none.
-    in-out property <int> geotag-picked: -1;
-    /// Whether line `row` is lit: pointed at, or picked.
-    pure function lit(row: int) -> bool {
-        return row >= 0 && (root.geotag-hovered == row || root.geotag-picked == row);
-    }
-    property <color> hovered-color: Theme.warn-yellow;
-    /// The lines' list: its scroll, and the height it shows, so a
-    /// picked line can be scrolled into the middle of it.
-    property <length> rows-scroll: 0;
-    property <length> rows-seen: 0;
     property <length> row-height: 24px;
-    /// A dot clicked: its line picked and scrolled to the middle of the
-    /// list, or let go when it was picked already.
-    function pick(row: int) {
-        if (root.geotag-picked == row) {
-            root.geotag-picked = -1;
-            return;
-        }
-        root.geotag-picked = row;
-        let whole = root.geotag-rows.length * root.row-height + 4px;
-        let most = max(0px, whole - root.rows-seen);
-        root.rows-scroll = -clamp(row * root.row-height - (root.rows-seen - root.row-height) / 2, 0px, most);
-    }
     // A pale orange band under the line of a frame left as it is.
     property <color> off-color: #f29a4a38;
     // A blue band under the line of a frame Geotag writes: the accent's
-    // dark tint, apart from the lighter one a line pointed at takes.
+    // dark tint.
     property <color> will-color: Theme.accent-dark-muted;
     /// A line clicked: a frame Geotag writes is left out, one left out
     /// put back; the window decides, by the frame's outcome.
@@ -498,195 +248,11 @@ export component GeotagSheet inherits Rectangle {
                     color: Theme.warn-red;
                     wrap: word-wrap;
                 }
-                // The track's shape, with no map under it: north up,
-                // each frame on it a dot, the one whose line the
-                // pointer is over larger and in its own color. Under it
-                // the time axis, and right under that the bar that picks
-                // the part of the axis's time drawn, the two on one
-                // scale, so the axis's two times serve both.
-                if root.geotag-drawn: VerticalLayout {
-                    spacing: Theme.space-2;
-                    drawing := Rectangle {
-                        width: 820px;
-                        height: 220px;
-                        accessible-role: none;
-                        background: Theme.base;
-                        border-radius: Theme.radius-md;
-                        clip: true;
-                        // The wheel over the drawing zooms the part
-                        // drawn as over the bar, about the time of the
-                        // place pointed at, or the part's middle where
-                        // nothing is drawn. Under the dots, so they
-                        // keep the pointer.
-                        TouchArea {
-                            scroll-event(e) => {
-                                if (e.delta-y == 0px) { return reject; }
-                                let at = root.geotag-share-at(self.mouse-x / 1px, self.mouse-y / 1px);
-                                let middle = (root.geotag-view-from + root.geotag-view-to) / 2;
-                                track-window.zoom(e.delta-y > 0px ? 0.8 : 1.25, at < 0 ? middle : at);
-                                return accept;
-                            }
-                        }
-                        if root.geotag-path == "": Text {
-                            text: @tr("No track points in this part");
-                            font-size: SheetText.body;
-                            color: Theme.text-secondary;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
-                        if root.geotag-path != "": Path {
-                            x: 0px;
-                            y: 0px;
-                            width: 820px;
-                            height: 220px;
-                            viewbox-x: 0;
-                            viewbox-y: 0;
-                            viewbox-width: 820;
-                            viewbox-height: 220;
-                            commands: root.geotag-path;
-                            stroke: Theme.text-secondary;
-                            stroke-width: 1.5px;
-                            stroke-line-cap: round;
-                            stroke-line-join: round;
-                        }
-                        for m in root.geotag-marks: Rectangle {
-                            x: m.x * 1px - 3px;
-                            y: m.y * 1px - 3px;
-                            width: 6px;
-                            height: 6px;
-                            border-radius: 3px;
-                            background: m.kept ? Theme.text-secondary : Theme.accent;
-                        }
-                        // The lit line's mark, larger and over the
-                        // others, so it shows among frames close together.
-                        for m in root.geotag-marks: Rectangle {
-                            visible: root.lit(m.row);
-                            x: m.x * 1px - 7px;
-                            y: m.y * 1px - 7px;
-                            width: 14px;
-                            height: 14px;
-                            border-radius: 7px;
-                            background: root.hovered-color;
-                            border-width: 2px;
-                            border-color: Theme.surface;
-                        }
-                        // Each dot's own place to point at and click,
-                        // larger than the dot: pointed at, its line is
-                        // lit; clicked, its line is picked and scrolled
-                        // to. The later dot of two that overlap is on top.
-                        for m in root.geotag-marks: dot := TouchArea {
-                            x: m.x * 1px - 7px;
-                            y: m.y * 1px - 7px;
-                            width: 14px;
-                            height: 14px;
-                            mouse-cursor: MouseCursor.pointer;
-                            changed has-hover => {
-                                if (self.has-hover) {
-                                    root.geotag-hovered = m.row;
-                                } else if (root.geotag-hovered == m.row) {
-                                    root.geotag-hovered = -1;
-                                }
-                            }
-                            clicked => { root.pick(m.row); }
-                        }
-                    }
-                    VerticalLayout {
-                        spacing: 2px;
-                        // The time axis: the track's segments as bars, a
-                        // break between two a gap, and each frame a tick
-                        // above them, marked by what a geotag does to it.
-                        // A zone or a correction moves the ticks together,
-                        // so a clock an hour out shows as every tick an
-                        // hour past the track.
-                        axis := Rectangle {
-                            height: 26px;
-                            accessible-role: none;
-                            for bar in root.geotag-bars: Rectangle {
-                                x: bar.from * axis.width;
-                                y: 14px;
-                                width: max(2px, (bar.to - bar.from) * axis.width);
-                                height: 8px;
-                                border-radius: 2px;
-                                background: Theme.border-strong;
-                            }
-                            for tick in root.geotag-ticks: Rectangle {
-                                x: min(axis.width - 2px, tick.at * axis.width);
-                                y: tick.mark == 3 ? 6px : 2px;
-                                width: 2px;
-                                height: tick.mark == 3 ? 10px : 22px;
-                                background: tick.mark == 0 ? Theme.accent
-                                    : tick.mark == 1 ? Theme.text-secondary
-                                    : Theme.warn-red;
-                            }
-                            // The lit lines' ticks, over the others.
-                            for tick in root.geotag-ticks: Rectangle {
-                                visible: root.lit(tick.row);
-                                x: clamp(tick.at * axis.width - 1px, 0px, axis.width - self.width);
-                                width: 4px;
-                                background: root.hovered-color;
-                            }
-                        }
-                        track-window := TrackWindow {
-                            label: @tr("The part of the track drawn");
-                            from <=> root.geotag-view-from;
-                            to <=> root.geotag-view-to;
-                            moved => { root.geotag-viewed(); }
-                        }
-                        HorizontalLayout {
-                            spacing: Theme.space-2;
-                            Text {
-                                text: root.geotag-axis-from;
-                                font-size: SheetText.small;
-                                color: Theme.text-secondary;
-                            }
-                            // The part drawn, while it is less than the
-                            // whole.
-                            Text {
-                                text: root.geotag-view-words;
-                                font-size: SheetText.small;
-                                color: Theme.text;
-                                horizontal-alignment: center;
-                                horizontal-stretch: 1;
-                            }
-                            Text {
-                                text: root.geotag-axis-to;
-                                font-size: SheetText.small;
-                                color: Theme.text-secondary;
-                            }
-                        }
-                    }
-                    // The drawing opens on the frames' part; one click
-                    // shows the whole track, and from anything wider
-                    // than the frames' part one click goes back to it.
-                    // With no frame on the track there is nothing to
-                    // zoom to, and the button is off.
-                    HorizontalLayout {
-                        spacing: Theme.space-2;
-                        zoom := PanelButton {
-                            text: root.zoomed-out ? @tr("Zoom to the frames") : @tr("Show the whole track");
-                            enabled: !root.zoomed-out || root.geotag-framed;
-                            clicked => {
-                                if (root.zoomed-out) {
-                                    root.geotag-view-from = root.geotag-frames-from;
-                                    root.geotag-view-to = root.geotag-frames-to;
-                                } else {
-                                    root.geotag-view-from = 0;
-                                    root.geotag-view-to = 1;
-                                }
-                                root.geotag-viewed();
-                            }
-                        }
-                        Rectangle { horizontal-stretch: 1; }
-                    }
-                }
                 // Each frame's line: its name, its time, and what a
                 // geotag does to it, on a blue band where Geotag writes
                 // its position and a pale orange one where the frame is
                 // off the track. A click on a blue line leaves its frame
-                // out, and on a line left out puts it back. The pointer
-                // over a line marks its frame on the axis and the
-                // drawing in its own color, and a click on a dot picks
-                // its line and scrolls to it.
+                // out, and on a line left out puts it back.
                 if root.geotag-rows.length > 0: lines := ScrollPane {
                     min-height: 3 * root.row-height + 4px;
                     preferred-height: min(240px, root.geotag-rows.length * root.row-height + 4px);
@@ -696,15 +262,11 @@ export component GeotagSheet inherits Rectangle {
                     // squeeze them to its own.
                     content-height: lines-body.preferred-height;
                     content-width: self.visible-width;
-                    content-y <=> root.rows-scroll;
-                    init => { root.rows-seen = self.visible-height; }
-                    changed visible-height => { root.rows-seen = self.visible-height; }
                     lines-body := VerticalLayout {
                         width: lines.visible-width;
                         for row[i] in root.geotag-rows: Rectangle {
                           height: root.row-height;
-                          background: root.lit(i) ? Theme.accent-muted
-                              : row.will ? root.will-color
+                          background: row.will ? root.will-color
                               : row.off ? root.off-color : transparent;
                           // To a screen reader a check, on while Geotag
                           // writes the frame; one it would not write
@@ -719,13 +281,6 @@ export component GeotagSheet inherits Rectangle {
                           }
                           TouchArea {
                             mouse-cursor: row.will || row.left ? MouseCursor.pointer : MouseCursor.default;
-                            changed has-hover => {
-                                if (self.has-hover) {
-                                    root.geotag-hovered = i;
-                                } else if (root.geotag-hovered == i) {
-                                    root.geotag-hovered = -1;
-                                }
-                            }
                             clicked => {
                                 if (row.will || row.left) { root.geotag-row-clicked(i); }
                             }

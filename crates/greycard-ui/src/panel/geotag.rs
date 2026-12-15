@@ -31,21 +31,11 @@ use crate::panel::browser::{chosen_frames, file_name};
 use crate::panel::position::{Look, shown};
 use crate::versions::Key;
 use crate::worker::Worker;
-use crate::{App, GeotagBar, GeotagMark, GeotagRow, GeotagTick, STATE, Shared, State, chooser, tr};
+use crate::{App, GeotagRow, STATE, Shared, State, chooser, tr};
 
 /// The most frames the sheet lists a line for: past it, the counts
 /// speak for the rest.
 const ROWS_SHOWN: usize = 200;
-
-/// The drawing of the track on the sheet: its box, in pixels, as
-/// `geotag-sheet.slint` sizes it, and the room kept clear at its edges
-/// for a mark's dot.
-const DRAWING: (f64, f64) = (820.0, 220.0);
-const DRAWING_PAD: f64 = 8.0;
-
-/// The narrowest part of the axis the bar under it zooms to, a share of
-/// the axis: `TrackWindow`'s `least` in `geotag-sheet.slint`.
-const LEAST: f32 = 0.01;
 
 /// The sheet's question while it is up.
 #[derive(Debug)]
@@ -55,10 +45,6 @@ pub(crate) struct Asked {
     track: Option<Track>,
     /// The plan as the sheet shows it now: one outcome a frame.
     plan: Vec<Outcome>,
-    /// When each frame was taken under the plan, in milliseconds since
-    /// the epoch in UTC; none for a frame with no time, and every one
-    /// while the plan is empty.
-    moments: Vec<Option<i64>>,
     /// The frames whose lines were clicked to leave them out, by their
     /// place among `frames`: kept through every change of the fields,
     /// so a zone tried or Replace turned on does not put them back.
@@ -78,7 +64,6 @@ impl Asked {
             frames,
             track,
             plan: Vec::new(),
-            moments: Vec::new(),
             left_out: BTreeSet::new(),
             generation: 0,
             reading: false,
@@ -384,8 +369,6 @@ fn open(st: &mut State, app: &App) -> Option<Vec<Unread>> {
     app.set_geotag_clock_index(0);
     app.set_geotag_clock_time(String::new().into());
     app.set_geotag_clock_said(String::new().into());
-    app.set_geotag_picked(-1);
-    view_anew(app);
     st.sheets.position.geotag_asks += 1;
     st.sheets.position.geotag = Some(Asked {
         generation: st.sheets.position.geotag_asks,
@@ -568,7 +551,6 @@ pub(crate) fn show(st: &mut State, app: &App) {
     let Some(asked) = st.sheets.position.geotag.as_mut() else {
         return;
     };
-    let follow = on_frames(app);
     let within = within_of(app);
     let correction = crate::panel::time_shift::parse_delta(&app.get_geotag_correction());
     let refusal = match (&asked.track, correction) {
@@ -605,13 +587,6 @@ pub(crate) fn show(st: &mut State, app: &App) {
         }
         _ => Vec::new(),
     };
-    asked.moments = match correction {
-        Some(correction) if !asked.plan.is_empty() => {
-            geotag::moments(&frames, correction, zone_of_frame)
-        }
-        _ => vec![None; frames.len()],
-    };
-    show_track(asked, app, within, follow);
     let tally = Tally::of(&asked.plan);
     let summary = if asked.plan.is_empty() {
         String::new()
@@ -720,215 +695,6 @@ pub(crate) fn show(st: &mut State, app: &App) {
     app.set_geotag_rows(ModelRc::new(VecModel::from(rows)));
     app.set_geotag_count(tally.placed as i32);
     app.set_geotag_ready(tally.placed > 0);
-}
-
-/// The track as the sheet shows it under the plan, over the axis's
-/// span of time (`geotag::axis_span`): the time axis across it, the bar
-/// under the axis that picks the part of it drawn, and the part drawn
-/// with the frames found in it, its times said while it is less than
-/// the whole span. The part the frames found take is kept for the
-/// button under the bar, and with `follow` the part drawn becomes it,
-/// or the whole with none found. Without a plan the axis has the track
-/// and no ticks.
-fn show_track(asked: &Asked, app: &App, within: i64, follow: bool) {
-    let track = asked.track.as_ref();
-    let within = within.saturating_mul(1000);
-    let span = track.and_then(|t| geotag::axis_span(t, &asked.moments));
-    let framed = track.zip(span).and_then(|(t, span)| {
-        frames_part(
-            span,
-            geotag::framed(t, &asked.moments, &asked.plan, within)?,
-        )
-    });
-    let (from, to) = framed.unwrap_or((0.0, 1.0));
-    app.set_geotag_framed(framed.is_some());
-    app.set_geotag_frames_from(from);
-    app.set_geotag_frames_to(to);
-    if follow {
-        app.set_geotag_view_from(from);
-        app.set_geotag_view_to(to);
-    }
-    let axis = track
-        .zip(span)
-        .map(|(t, span)| geotag::axis(t, &asked.moments, &asked.plan, span));
-    show_axis(app, axis.as_ref());
-    let (start, end) = (app.get_geotag_view_from(), app.get_geotag_view_to());
-    let seen = span.map(|s| geotag::part(s, start, end));
-    let part = track.zip(seen).map(|(t, (from, to))| t.between(from, to));
-    let found = |i: usize| {
-        let (Some((from, to)), Some(Some(at))) = (seen, asked.moments.get(i)) else {
-            return false;
-        };
-        (from.saturating_sub(within)..=to.saturating_add(within)).contains(at)
-    };
-    show_drawing(app, part.as_ref(), &asked.plan, found);
-    app.set_geotag_drawn(track.is_some());
-    let zoomed = !near((start, end), (0.0, 1.0));
-    let words = seen.filter(|_| zoomed).map(geotag::span_words);
-    app.set_geotag_view_words(words.unwrap_or_default().into());
-}
-
-/// The part of the axis `span` that `framed`, the frames found's span
-/// (`geotag::framed`), takes, as shares of it, at least [`LEAST`] wide
-/// about its middle; none where that is the whole, so there is nothing
-/// to zoom to.
-fn frames_part(span: (i64, i64), framed: (i64, i64)) -> Option<(f32, f32)> {
-    let (a, b) = geotag::shares(span, framed);
-    let width = (b - a).max(LEAST);
-    let start = ((a + b - width) / 2.0).clamp(0.0, 1.0 - width);
-    let part = (start, start + width);
-    (!near(part, (0.0, 1.0))).then_some(part)
-}
-
-/// Whether two parts of the axis are one, give or take what steps of
-/// the bar leave in floats.
-fn near((a, b): (f32, f32), (c, d): (f32, f32)) -> bool {
-    (a - c).abs() < 1e-4 && (b - d).abs() < 1e-4
-}
-
-/// Whether the part drawn is the one the frames found take, or the
-/// whole with none found: a view the hand has not moved from, which
-/// follows the frames as the fields move them.
-fn on_frames(app: &App) -> bool {
-    near(
-        (app.get_geotag_view_from(), app.get_geotag_view_to()),
-        (app.get_geotag_frames_from(), app.get_geotag_frames_to()),
-    )
-}
-
-/// The drawing's controls as for a new track: the whole span, no
-/// frames' part yet, so the next [`show`] takes the frames' part it
-/// finds.
-fn view_anew(app: &App) {
-    app.set_geotag_view_from(0.0);
-    app.set_geotag_view_to(1.0);
-    app.set_geotag_framed(false);
-    app.set_geotag_frames_from(0.0);
-    app.set_geotag_frames_to(1.0);
-}
-
-/// The drawing's controls moved: the track drawn again, the plan as
-/// it was.
-pub(crate) fn viewed(st: &State, app: &App) {
-    if let Some(asked) = st.sheets.position.geotag.as_ref() {
-        show_track(asked, app, within_of(app), false);
-    }
-}
-
-/// Where on the time axis, as a share of it, the place `(x, y)` of the
-/// drawing is: the time of the point of the part drawn nearest it, so
-/// the wheel over the drawing zooms about what it points at; -1 with
-/// no point drawn.
-pub(crate) fn share_at(st: &State, app: &App, x: f32, y: f32) -> f32 {
-    let Some(asked) = st.sheets.position.geotag.as_ref() else {
-        return -1.0;
-    };
-    let Some(track) = asked.track.as_ref() else {
-        return -1.0;
-    };
-    let Some(span) = geotag::axis_span(track, &asked.moments) else {
-        return -1.0;
-    };
-    let (from, to) = geotag::part(span, app.get_geotag_view_from(), app.get_geotag_view_to());
-    let at = (f64::from(x), f64::from(y));
-    geotag::drawing::nearest(
-        &track.between(from, to),
-        at,
-        DRAWING.0,
-        DRAWING.1,
-        DRAWING_PAD,
-    )
-    .map_or(-1.0, |t| geotag::shares(span, (t, t)).0)
-}
-
-/// The sheet's time axis, or none: its bars, its ticks, and the times
-/// in UTC at its ends.
-fn show_axis(app: &App, axis: Option<&geotag::Axis>) {
-    let bars: Vec<GeotagBar> = axis
-        .map(|a| {
-            a.segments
-                .iter()
-                .map(|&(from, to)| GeotagBar { from, to })
-                .collect()
-        })
-        .unwrap_or_default();
-    let ticks: Vec<GeotagTick> = axis
-        .map(|a| {
-            a.ticks
-                .iter()
-                .map(|t| GeotagTick {
-                    at: t.at,
-                    mark: mark_of(t.mark),
-                    row: t.frame as i32,
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    app.set_geotag_bars(ModelRc::new(VecModel::from(bars)));
-    app.set_geotag_ticks(ModelRc::new(VecModel::from(ticks)));
-    let end = |ms: Option<i64>| ms.map(axis_end_words).unwrap_or_default();
-    app.set_geotag_axis_from(end(axis.map(|a| a.from)).into());
-    app.set_geotag_axis_to(end(axis.map(|a| a.to)).into());
-}
-
-/// The track drawn on the sheet, each frame a geotag finds on it that
-/// `shown` keeps marked by its line, one that stays as it is (keeping
-/// its position, or left out) apart; nothing without a track, or a part
-/// of one with no points.
-fn show_drawing(app: &App, track: Option<&Track>, plan: &[Outcome], shown: impl Fn(usize) -> bool) {
-    let found: Vec<(usize, Position, bool)> = plan
-        .iter()
-        .enumerate()
-        .take(ROWS_SHOWN)
-        .filter(|&(i, _)| shown(i))
-        .filter_map(|(i, o)| match o {
-            Outcome::Placed { found, .. } => Some((i, found.position, false)),
-            Outcome::Kept(found) | Outcome::LeftOut(found) => Some((i, found.position, true)),
-            Outcome::Outside | Outcome::Untimed => None,
-        })
-        .collect();
-    let places: Vec<Position> = found.iter().map(|f| f.1).collect();
-    let drawn =
-        track.and_then(|t| geotag::drawing::drawing(t, &places, DRAWING.0, DRAWING.1, DRAWING_PAD));
-    let (path, marks) = match drawn {
-        Some(d) => (
-            d.path,
-            d.marks
-                .into_iter()
-                .zip(&found)
-                .map(|((x, y), &(row, _, kept))| GeotagMark {
-                    x,
-                    y,
-                    row: row as i32,
-                    kept,
-                })
-                .collect(),
-        ),
-        None => (String::new(), Vec::new()),
-    };
-    app.set_geotag_path(path.into());
-    app.set_geotag_marks(ModelRc::new(VecModel::from(marks)));
-}
-
-/// A tick's mark as the sheet's `GeotagTick` takes it: a frame left out
-/// is drawn as one keeping its position, since both stay as they are.
-fn mark_of(mark: geotag::Mark) -> i32 {
-    match mark {
-        geotag::Mark::Placed => 0,
-        geotag::Mark::Kept | geotag::Mark::LeftOut => 1,
-        geotag::Mark::Outside => 2,
-        geotag::Mark::Beyond => 3,
-    }
-}
-
-/// An end of the time axis in words: its time of day in UTC, to the
-/// minute; the day is on the track line.
-fn axis_end_words(ms: i64) -> String {
-    let t = geotag::utc_words(ms);
-    match t.get(11..16) {
-        Some(hm) => format!("{hm} UTC"),
-        None => t,
-    }
 }
 
 /// Set, beside the clock photo: the clock correction that takes the
@@ -1090,7 +856,6 @@ fn took(
     }
     if track.is_some() {
         asked.track = track;
-        view_anew(app);
     }
     app.set_geotag_track(words.into());
     show(st, app);
@@ -1255,22 +1020,6 @@ pub(crate) fn install(app: &App, state: &Rc<Shared>, worker: &Rc<Worker>) {
     }
     {
         let (state, app_weak) = (state.clone(), app.as_weak());
-        app.on_geotag_viewed(move || {
-            if let Some(app) = app_weak.upgrade() {
-                viewed(&state.borrow(), &app);
-            }
-        });
-    }
-    {
-        let (state, app_weak) = (state.clone(), app.as_weak());
-        app.on_geotag_share_at(move |x, y| {
-            app_weak
-                .upgrade()
-                .map_or(-1.0, |app| share_at(&state.borrow(), &app, x, y))
-        });
-    }
-    {
-        let (state, app_weak) = (state.clone(), app.as_weak());
         app.on_geotag_clock_set(move || {
             if let Some(app) = app_weak.upgrade() {
                 clock_set(&mut state.borrow_mut(), &app);
@@ -1291,7 +1040,7 @@ pub(crate) fn install(app: &App, state: &Rc<Shared>, worker: &Rc<Worker>) {
 mod tests {
     use super::*;
     use crate::panel::cull::enter_cull;
-    use crate::testing::{click, folder, press, state_for, window};
+    use crate::testing::{folder, state_for, window};
     use greycard_edit_io::gpx::Point;
     use slint::Model;
 
@@ -1393,24 +1142,6 @@ mod tests {
             .map(|i| app.get_geotag_rows().row_data(i).unwrap().off)
             .collect();
         assert_eq!(off, [false, false, true, true]);
-        // The axis: the walk's one segment, and a tick for each timed
-        // frame, marked placed, kept and off the track.
-        assert_eq!(app.get_geotag_bars().row_count(), 1);
-        let marks: Vec<i32> = (0..app.get_geotag_ticks().row_count())
-            .map(|i| app.get_geotag_ticks().row_data(i).unwrap().mark)
-            .collect();
-        assert_eq!(marks, [0, 1, 2]);
-        assert!(app.get_geotag_axis_from().ends_with(" UTC"));
-        // The drawing: the walk's line, and a mark for each frame found
-        // on it by its line, the one keeping its position apart.
-        assert!(app.get_geotag_path().starts_with("M "));
-        let marks: Vec<(i32, bool)> = (0..app.get_geotag_marks().row_count())
-            .map(|i| {
-                let m = app.get_geotag_marks().row_data(i).unwrap();
-                (m.row, m.kept)
-            })
-            .collect();
-        assert_eq!(marks, [(0, false), (1, true)]);
 
         // Replace: the frame with a position takes the track's.
         app.set_geotag_replace(true);
@@ -1442,14 +1173,10 @@ mod tests {
         show(&mut state.borrow_mut(), &app);
         let c = app.get_geotag_rows().row_data(2).unwrap().said.to_string();
         assert_eq!(c, "0 s from a point");
-        // A correction that does not read leaves Geotag off, and the
-        // axis the track's with no frames on it.
+        // A correction that does not read leaves Geotag off.
         app.set_geotag_correction("soon".into());
         show(&mut state.borrow_mut(), &app);
         assert!(!app.get_geotag_ready());
-        assert_eq!(app.get_geotag_bars().row_count(), 1);
-        assert_eq!(app.get_geotag_ticks().row_count(), 0);
-        assert_eq!(app.get_geotag_marks().row_count(), 0);
         assert!(app.get_geotag_refusal().contains("+1:00:00"));
     }
 
@@ -1730,280 +1457,6 @@ mod tests {
         );
     }
 
-    /// The axis spans the track and the frames, and the drawing opens on
-    /// the part of it the frames found on the track take. The button
-    /// under the bar shows the whole, and from anything wider than the
-    /// frames' part zooms back to it; a part narrower draws only its
-    /// frames and says its times. Each tick names its frame's line, for
-    /// the pointer over the line.
-    #[test]
-    fn the_drawing_opens_on_the_frames_and_a_button_shows_the_whole() {
-        let app = window(1);
-        let (state, _worker) = state_for(&app, folder(1));
-        app.set_geotag_zones(ModelRc::new(VecModel::from(zone_names())));
-        app.set_geotag_zone_index(fixed(0));
-        app.set_geotag_within_index(WITHINS.iter().position(|&s| s == WITHIN).unwrap() as i32);
-        app.set_geotag_correction("+0:00:00".into());
-        view_anew(&app);
-        state.borrow_mut().sheets.position.geotag = Some(Asked::new(
-            vec![
-                chosen("a.tif", Some("2026-11-21 10:20:00"), false),
-                chosen("b.tif", Some("2026-11-21 10:30:00"), false),
-            ],
-            Some(walk()),
-        ));
-        app.set_geotag_open(true);
-        show(&mut state.borrow_mut(), &app);
-        let rows = |app: &App| -> Vec<i32> {
-            (0..app.get_geotag_marks().row_count())
-                .map(|i| app.get_geotag_marks().row_data(i).unwrap().row)
-                .collect()
-        };
-        let view = |app: &App| (app.get_geotag_view_from(), app.get_geotag_view_to());
-        assert!(app.get_geotag_drawn());
-        // The walk's hour, and three minutes (a twentieth) each side.
-        assert_eq!(app.get_geotag_axis_from(), "09:57 UTC");
-        assert_eq!(app.get_geotag_axis_to(), "11:03 UTC");
-        // Drawn: the frames' ten minutes and the tolerance's five each
-        // side, 18 to 38 of the axis's 66.
-        let frames = (18.0 / 66.0, 38.0 / 66.0);
-        assert!(near(view(&app), frames), "{:?}", view(&app));
-        assert!(app.get_geotag_framed());
-        assert!(!app.get_geotag_view_words().is_empty(), "zoomed");
-        assert_eq!(rows(&app), [0, 1]);
-        let ticks: Vec<i32> = (0..app.get_geotag_ticks().row_count())
-            .map(|i| app.get_geotag_ticks().row_data(i).unwrap().row)
-            .collect();
-        assert_eq!(ticks, [0, 1]);
-        // How far apart the two frames' dots are drawn: the walk is a
-        // straight line, so any part of it fits the box as the same
-        // line, and the narrowing shows in the dots alone.
-        let apart = |app: &App| {
-            let m = app.get_geotag_marks();
-            (m.row_data(1).unwrap().x - m.row_data(0).unwrap().x).abs()
-        };
-        let framed = apart(&app);
-
-        // Show the whole track: a third of the walk was drawn across
-        // the box, so the dots come three times closer.
-        assert_eq!(zoom_words(&app), "Show the whole track");
-        zoom_button(&app).invoke_accessible_default_action();
-        assert!(near(view(&app), (0.0, 1.0)), "{:?}", view(&app));
-        assert_eq!(app.get_geotag_view_words(), "", "the whole");
-        assert_eq!(rows(&app), [0, 1]);
-        assert!(framed > 2.5 * apart(&app), "{framed} {}", apart(&app));
-        // Wider than the frames' part, a step out of it or the whole:
-        // the button zooms back to it.
-        assert_eq!(zoom_words(&app), "Zoom to the frames");
-        zoom_button(&app).invoke_accessible_default_action();
-        assert!(near(view(&app), frames), "{:?}", view(&app));
-        app.set_geotag_view_from(frames.0 - 0.05);
-        assert_eq!(zoom_words(&app), "Zoom to the frames");
-
-        // Narrower, 10:28 to 10:35: b alone, a further than the
-        // tolerance off; the button shows the whole.
-        app.set_geotag_view_from(31.0 / 66.0);
-        app.set_geotag_view_to(frames.1);
-        viewed(&state.borrow(), &app);
-        assert!(app.get_geotag_view_words().ends_with("10:35:00 UTC"));
-        assert_eq!(rows(&app), [1]);
-        assert_eq!(zoom_words(&app), "Show the whole track");
-        // Moved by hand, the part drawn stays as a field moves the
-        // frames.
-        app.set_geotag_within_index(WITHINS.iter().position(|&s| s == 60).unwrap() as i32);
-        show(&mut state.borrow_mut(), &app);
-        assert!(
-            near(view(&app), (31.0 / 66.0, frames.1)),
-            "{:?}",
-            view(&app)
-        );
-    }
-
-    /// With no frame found on the track the drawing opens on the whole,
-    /// and the button has no frames to zoom to; once a field finds some,
-    /// the drawing takes their part.
-    #[test]
-    fn with_no_frame_on_the_track_the_drawing_opens_on_the_whole() {
-        let app = window(1);
-        let (state, _worker) = state_for(&app, folder(1));
-        app.set_geotag_zones(ModelRc::new(VecModel::from(zone_names())));
-        app.set_geotag_zone_index(fixed(0));
-        app.set_geotag_within_index(WITHINS.iter().position(|&s| s == WITHIN).unwrap() as i32);
-        // Five hours out: every frame past the track's end.
-        app.set_geotag_correction("+5:00:00".into());
-        view_anew(&app);
-        state.borrow_mut().sheets.position.geotag = Some(Asked::new(
-            vec![
-                chosen("a.tif", Some("2026-11-21 10:20:00"), false),
-                chosen("b.tif", Some("2026-11-21 10:30:00"), false),
-            ],
-            Some(walk()),
-        ));
-        app.set_geotag_open(true);
-        show(&mut state.borrow_mut(), &app);
-        let view = |app: &App| (app.get_geotag_view_from(), app.get_geotag_view_to());
-        assert!(near(view(&app), (0.0, 1.0)), "{:?}", view(&app));
-        assert!(!app.get_geotag_framed());
-        assert!(app.get_geotag_path().starts_with("M "), "the track drawn");
-        assert_eq!(app.get_geotag_marks().row_count(), 0);
-        assert_eq!(zoom_words(&app), "Zoom to the frames");
-        // Off: a press does nothing.
-        zoom_button(&app).invoke_accessible_default_action();
-        assert!(near(view(&app), (0.0, 1.0)), "{:?}", view(&app));
-        // Zoomed by hand, the button shows the whole again.
-        app.set_geotag_view_from(0.5);
-        assert_eq!(zoom_words(&app), "Show the whole track");
-        zoom_button(&app).invoke_accessible_default_action();
-        assert!(near(view(&app), (0.0, 1.0)), "{:?}", view(&app));
-
-        // The clock corrected: the frames are found, and the drawing,
-        // left on the whole, takes their part.
-        app.set_geotag_correction("+0:00:00".into());
-        show(&mut state.borrow_mut(), &app);
-        assert!(app.get_geotag_framed());
-        assert!(
-            near(view(&app), (18.0 / 66.0, 38.0 / 66.0)),
-            "{:?}",
-            view(&app)
-        );
-        assert_eq!(app.get_geotag_marks().row_count(), 2);
-    }
-
-    /// The button under the bar, and the words it says.
-    fn zoom_button(app: &App) -> i_slint_backend_testing::ElementHandle {
-        let found: Vec<_> =
-            i_slint_backend_testing::ElementHandle::find_by_element_id(app, "GeotagSheet::zoom")
-                .collect();
-        assert_eq!(found.len(), 1, "one zoom button on the sheet");
-        found.into_iter().next().unwrap()
-    }
-
-    fn zoom_words(app: &App) -> String {
-        crate::testing::words_of(&zoom_button(app))
-    }
-
-    /// The narrowest part the bar zooms to is the frames' part at its
-    /// narrowest, widened about its middle, and a part that is the
-    /// whole is no part.
-    #[test]
-    fn the_frames_part_is_held_to_the_bars_least_and_short_of_the_whole() {
-        let span = (0, 100_000);
-        let (a, b) = frames_part(span, (49_950, 50_050)).unwrap();
-        assert!(near((a, b), (0.495, 0.505)), "{a} {b}");
-        let (a, b) = frames_part(span, (99_900, 100_000)).unwrap();
-        assert!(near((a, b), (0.99, 1.0)), "{a} {b}");
-        assert_eq!(frames_part(span, (0, 100_000)), None);
-        assert_eq!(frames_part(span, (-10, 100_010)), None);
-    }
-
-    /// The bar under the axis takes the keys from a press on it: plus
-    /// zooms about the part's middle, the arrows pan a tenth of the part,
-    /// Home goes to the start, minus zooms back out, and each move draws
-    /// the track again. Escape is still the sheet's.
-    #[test]
-    fn the_pan_bar_takes_the_keys_once_pressed() {
-        use i_slint_backend_testing::ElementHandle;
-        use slint::platform::Key;
-        let app = window(1);
-        let (state, _worker) = state_for(&app, folder(1));
-        app.set_geotag_zones(ModelRc::new(VecModel::from(zone_names())));
-        app.set_geotag_zone_index(fixed(0));
-        app.set_geotag_within_index(WITHINS.iter().position(|&s| s == WITHIN).unwrap() as i32);
-        app.set_geotag_correction("+0:00:00".into());
-        view_anew(&app);
-        state.borrow_mut().sheets.position.geotag = Some(Asked::new(
-            vec![
-                chosen("a.tif", Some("2026-11-21 10:20:00"), false),
-                chosen("b.tif", Some("2026-11-21 10:30:00"), false),
-            ],
-            Some(walk()),
-        ));
-        app.set_geotag_open(true);
-        show(&mut state.borrow_mut(), &app);
-        // From the whole, not the frames' part it opens on.
-        app.set_geotag_view_from(0.0);
-        app.set_geotag_view_to(1.0);
-        viewed(&state.borrow(), &app);
-        let bar: Vec<_> =
-            ElementHandle::find_by_element_id(&app, "GeotagSheet::track-window").collect();
-        assert_eq!(bar.len(), 1, "one bar on the sheet");
-        let (at, size) = (bar[0].absolute_position(), bar[0].size());
-        click(&app, at.x + size.width / 2.0, at.y + size.height / 2.0);
-        let view = |app: &App| (app.get_geotag_view_from(), app.get_geotag_view_to());
-        assert!(
-            near(view(&app), (0.0, 1.0)),
-            "a press on the whole thumb moves nothing"
-        );
-
-        press(&app, "+");
-        assert!(near(view(&app), (0.1, 0.9)), "{:?}", view(&app));
-        assert!(
-            !app.get_geotag_view_words().is_empty(),
-            "drawn again, its times said"
-        );
-        press(&app, Key::RightArrow);
-        assert!(near(view(&app), (0.18, 0.98)), "{:?}", view(&app));
-        press(&app, Key::Home);
-        assert!(near(view(&app), (0.0, 0.8)), "{:?}", view(&app));
-        press(&app, "-");
-        assert!(near(view(&app), (0.0, 1.0)), "{:?}", view(&app));
-        assert_eq!(app.get_geotag_view_words(), "", "the whole again");
-
-        press(&app, Key::Escape);
-        assert!(!app.get_geotag_open(), "Escape closes the sheet");
-    }
-
-    /// The wheel over the drawing zooms as over the bar, about the time
-    /// of the place pointed at: the walk's start at its west end, its
-    /// end at its east end, and the whole again on the way out.
-    #[test]
-    fn the_wheel_over_the_drawing_zooms_about_the_place_pointed_at() {
-        use i_slint_backend_testing::ElementHandle;
-        use slint::platform::WindowEvent;
-        let app = window(1);
-        let (state, _worker) = state_for(&app, folder(1));
-        app.set_geotag_zones(ModelRc::new(VecModel::from(zone_names())));
-        app.set_geotag_zone_index(fixed(0));
-        app.set_geotag_within_index(WITHINS.iter().position(|&s| s == WITHIN).unwrap() as i32);
-        app.set_geotag_correction("+0:00:00".into());
-        view_anew(&app);
-        state.borrow_mut().sheets.position.geotag = Some(Asked::new(
-            vec![chosen("a.tif", Some("2026-11-21 10:20:00"), false)],
-            Some(walk()),
-        ));
-        app.set_geotag_open(true);
-        show(&mut state.borrow_mut(), &app);
-        let view = |app: &App| (app.get_geotag_view_from(), app.get_geotag_view_to());
-        let drawing: Vec<_> =
-            ElementHandle::find_by_element_id(&app, "GeotagSheet::drawing").collect();
-        assert_eq!(drawing.len(), 1, "one drawing on the sheet");
-        let (at, size) = (drawing[0].absolute_position(), drawing[0].size());
-        let wheel = |x: f32, delta_y: f32| {
-            app.window().dispatch_event(WindowEvent::PointerScrolled {
-                position: slint::LogicalPosition::new(at.x + x, at.y + size.height / 2.0),
-                delta_x: 0.0,
-                delta_y,
-            });
-        };
-        // The walk, 10:00 to 11:00 on an axis 09:57 to 11:03, drawn
-        // west to east across the box.
-        let (start, end) = (3.0 / 66.0, 63.0 / 66.0);
-        for (x, pivot) in [(2.0, start), (size.width - 2.0, end)] {
-            app.set_geotag_view_from(0.0);
-            app.set_geotag_view_to(1.0);
-            viewed(&state.borrow(), &app);
-            wheel(x, 60.0);
-            let want = (pivot * 0.2, pivot * 0.2 + 0.8);
-            assert!(near(view(&app), want), "{:?} {want:?}", view(&app));
-            assert!(
-                !app.get_geotag_view_words().is_empty(),
-                "drawn again, its times said"
-            );
-            wheel(x, -60.0);
-            assert!(near(view(&app), (0.0, 1.0)), "{:?}", view(&app));
-        }
-    }
-
     /// A click on a line Geotag writes leaves its frame out, and a click
     /// on it again puts it back; a line it leaves as it is anyway takes
     /// no click. A frame left out stays out as the fields change, Replace
@@ -2055,43 +1508,6 @@ mod tests {
         assert_eq!(lines(&app), [(true, false), (true, false), (false, false)]);
         assert_eq!(app.get_geotag_count(), 2);
         assert!(!app.get_geotag_summary().contains("left out"));
-    }
-
-    /// A click on a frame's dot picks its line, and a second click lets
-    /// it go; a click on another dot picks that one instead.
-    #[test]
-    fn a_click_on_a_dot_picks_its_line() {
-        use i_slint_backend_testing::ElementHandle;
-        let app = window(1);
-        let (state, _worker) = state_for(&app, folder(1));
-        app.set_geotag_zones(ModelRc::new(VecModel::from(zone_names())));
-        app.set_geotag_zone_index(fixed(0));
-        app.set_geotag_within_index(WITHINS.iter().position(|&s| s == WITHIN).unwrap() as i32);
-        app.set_geotag_correction("+0:00:00".into());
-        app.set_geotag_picked(-1);
-        view_anew(&app);
-        state.borrow_mut().sheets.position.geotag = Some(Asked::new(
-            vec![
-                chosen("a.tif", Some("2026-11-21 10:20:00"), false),
-                chosen("b.tif", Some("2026-11-21 10:30:00"), false),
-            ],
-            Some(walk()),
-        ));
-        app.set_geotag_open(true);
-        show(&mut state.borrow_mut(), &app);
-        let click_dot = |i: usize| {
-            let dots: Vec<_> =
-                ElementHandle::find_by_element_id(&app, "GeotagSheet::dot").collect();
-            assert_eq!(dots.len(), 2, "a dot for each frame on the track");
-            let (at, size) = (dots[i].absolute_position(), dots[i].size());
-            click(&app, at.x + size.width / 2.0, at.y + size.height / 2.0);
-        };
-        click_dot(1);
-        assert_eq!(app.get_geotag_picked(), 1);
-        click_dot(0);
-        assert_eq!(app.get_geotag_picked(), 0, "another dot picks its own line");
-        click_dot(0);
-        assert_eq!(app.get_geotag_picked(), -1, "a second click lets it go");
     }
 
     /// A frame's line says the zone its camera's clock was in, where the
@@ -2178,13 +1594,6 @@ mod tests {
         app.set_geotag_clock_time(shown.into());
         clock_set(&mut state.borrow_mut(), &app);
         assert_eq!(app.get_geotag_correction(), "+0:00:00");
-    }
-
-    #[test]
-    fn an_end_of_the_axis_is_its_time_of_day_in_utc() {
-        let ms = greycard_core::exif::seconds_of("2026-11-21 09:05:07").unwrap() * 1000;
-        assert_eq!(axis_end_words(ms), "09:05 UTC");
-        assert_eq!(mark_of(geotag::Mark::Beyond), 3);
     }
 
     /// After a geotag the status line says how many frames were placed,
