@@ -187,6 +187,13 @@ pub(crate) fn camera_time(st: &mut State, file: usize) -> Option<String> {
     camera_time_read(st, file, true)
 }
 
+/// [`camera_time`] as far as the window has read it or the index has
+/// it, the file itself never read: for a caller that reads the files
+/// it lacks off the window's thread, and [`seed`]s what it finds.
+pub(crate) fn camera_time_known(st: &mut State, file: usize) -> Option<String> {
+    camera_time_read(st, file, false)
+}
+
 /// [`camera_time`] as far as the window has read it already, with
 /// nothing read now.
 pub(crate) fn camera_time_kept(st: &State, file: usize) -> Option<String> {

@@ -40,6 +40,9 @@ pub(crate) struct Positions {
     kept: RefCell<Kept>,
     /// The Geotag from GPX sheet's question while it is up.
     pub(crate) geotag: Option<crate::panel::geotag::Asked>,
+    /// How many times the sheet was asked for: a read for it that lands
+    /// after it was asked for again is let go.
+    pub(crate) geotag_asks: u64,
 }
 
 /// Each file's XMP's position and its camera's, once read, by path.
@@ -89,6 +92,19 @@ fn beside(st: &State, file: usize, look: Look) -> Option<Position> {
         .beside
         .insert(path.clone(), p);
     p
+}
+
+/// Whether `path`'s XMP position is kept already, so no file need be
+/// read for it.
+pub(crate) fn beside_kept(st: &State, path: &std::path::Path) -> bool {
+    st.sheets.position.kept.borrow().beside.contains_key(path)
+}
+
+/// Another tool's position in the XMP beside `path`, as a read off the
+/// window's thread found it (`xmp::gps_beside`), kept as [`beside`]
+/// keeps one it reads.
+pub(crate) fn keep_beside(st: &State, path: PathBuf, p: Option<Position>) {
+    st.sheets.position.kept.borrow_mut().beside.insert(path, p);
 }
 
 /// File `file`'s camera's position, as the index read it from the
