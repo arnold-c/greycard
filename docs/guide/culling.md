@@ -144,9 +144,7 @@ another tool's from its `.xmp` (both stay in their files; Ctrl+Z or
 Paste position gives the frame a position again). The position goes
 into the `.xmp` with
 **Write XMP sidecars** on, and into every export's EXIF unless the
-export's **Metadata** is **None**. Copy position, Paste position, and
-Geotag from GPX... can be given keys in **Settings** > **Keys**; they
-have none to start.
+export's **Metadata** is **None**.
 
 ### How they show
 

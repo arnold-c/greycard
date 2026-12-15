@@ -1016,15 +1016,10 @@ fn the_tool_keys_do_nothing_in_the_grid_or_culling() {
 }
 
 /// Every chord the table holds, and a few of the user's, read back
-/// from what they print as and from how a sheet says them; a
-/// placeholder (`placeholder`) is no chord, and parses as none.
+/// from what they print as and from how a sheet says them.
 #[test]
 fn a_chord_parses_and_prints_both_ways() {
     for c in table_chords() {
-        if placeholder(c) {
-            assert_eq!(parse(c), None, "{c}");
-            continue;
-        }
         assert_eq!(parse(c).as_deref(), Some(c), "{c}");
         for mac in [false, true] {
             assert_eq!(
@@ -1087,13 +1082,7 @@ fn the_actions_are_the_tables_lines() {
                 .find(|a| a.id == id)
                 .expect("each line's action");
             assert_eq!(a.default, b.chords[i], "{}: one default", a.id);
-            assert!(
-                (bindable(a.default) || placeholder(a.default))
-                    && here(a.default, false)
-                    && here(a.default, true)
-            );
-            // A placeholder parses as no chord: no press is ever it.
-            assert!(!placeholder(a.default) || parse(a.default).as_deref() != Some(a.default));
+            assert!(bindable(a.default) && here(a.default, false) && here(a.default, true));
             held += 1 + a.alternates.len();
             for c in a.alternates {
                 assert!(bindable(c) && here(c, false) && here(c, true), "{c}");
@@ -2422,42 +2411,6 @@ fn the_way_back_rebound_goes_by_its_new_key() {
     assert!(visits.borrow().is_empty());
     press(&app, "q");
     assert_eq!(*visits.borrow(), [true]);
-}
-
-/// An action on no key by default (Copy position, Paste position,
-/// Geotag): nothing reaches it and the sheets say None; bound, its key
-/// reads as its placeholder, the name the handler compares; bound to no
-/// key again, it is back at its default, and settings.json keeps
-/// nothing of it.
-#[test]
-fn a_placeholder_action_is_on_no_key_until_one_is_given() {
-    for id in ["copy-position", "paste-position", "geotag"] {
-        let a = actions().iter().find(|a| a.id == id).expect(id);
-        assert!(placeholder(a.default), "{id}");
-        let mut map = Keymap::default();
-        assert_eq!(map.chord_of(a), "");
-        assert!(map.chords(a).is_empty());
-        assert_eq!(map.resolve(a.default, false, LOUPE), "");
-        assert!(map.set(id, "Ctrl+Alt+G"));
-        assert_eq!(map.chord_of(a), "Ctrl+Alt+G");
-        assert_eq!(map.resolve("Ctrl+Alt+G", false, LOUPE), a.default);
-        assert!(map.conflicts(false).is_empty());
-        assert!(map.clear(id));
-        assert!(map.saved().is_empty(), "{id}: on no key is its default");
-        assert_eq!(map.resolve("Ctrl+Alt+G", false, LOUPE), "");
-    }
-    // The keys sheet and the Settings sheet say None for them.
-    let geotag = rows("GPX", false);
-    assert!(
-        geotag.iter().any(|r| !r.heading && r.keys == "None"),
-        "{:?}",
-        geotag
-            .iter()
-            .map(|r| r.keys.to_string())
-            .collect::<Vec<_>>()
-    );
-    // Settings.json cannot bind an action to a placeholder.
-    assert_eq!(parse("(geotag)"), None);
 }
 
 #[test]

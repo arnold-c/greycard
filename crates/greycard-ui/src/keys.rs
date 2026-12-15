@@ -395,23 +395,6 @@ pub(crate) const TABLE: &[Group] = &[
                 &["Ctrl+'"],
                 marked::tr!("New version of the frame"),
             ),
-            // On no key until one is given in Settings: the chords
-            // are placeholders ([`placeholder`]).
-            act(
-                "copy-position",
-                &["(copy-position)"],
-                marked::tr!("Copy the position of the frame on screen"),
-            ),
-            act(
-                "paste-position",
-                &["(paste-position)"],
-                marked::tr!("Paste the position onto the selected frames"),
-            ),
-            act(
-                "geotag",
-                &["(geotag)"],
-                marked::tr!("Geotag the selected frames from a GPX track"),
-            ),
             line(
                 &["Delete", "Backspace"],
                 marked::tr!("Delete the selected frames, after a confirmation"),
@@ -612,14 +595,6 @@ const MAC_ONLY: &[&str] = &["Backspace"];
 /// these alone is not on a Mac's sheet.
 const NOT_MAC: &[&str] = &["F11", "Ctrl+Q"];
 
-/// Whether `chord` is an action's placeholder: the default of an action
-/// on no key until one is given in Settings, written in parentheses so
-/// no press is ever named it. The handler compares the placeholder,
-/// which a press reaches once the action is bound to a key.
-pub(crate) fn placeholder(chord: &str) -> bool {
-    chord.len() > 2 && chord.starts_with('(') && chord.ends_with(')')
-}
-
 /// Whether a chord is bound on this platform.
 fn here(chord: &str, mac: bool) -> bool {
     if mac {
@@ -799,14 +774,9 @@ pub(crate) struct Keymap {
 }
 
 impl Keymap {
-    /// The chord `a` is bound to, empty for none: an action whose
-    /// default is a placeholder is on none until moved.
+    /// The chord `a` is bound to, empty for none.
     pub(crate) fn chord_of(&self, a: &Action) -> &str {
-        match self.moved.get(a.id) {
-            Some(c) => c.as_str(),
-            None if placeholder(a.default) => "",
-            None => a.default,
-        }
+        self.moved.get(a.id).map_or(a.default, String::as_str)
     }
 
     /// Every chord that does `a` now: its default and alternates while
@@ -815,7 +785,6 @@ impl Keymap {
         match self.moved.get(a.id) {
             Some(c) if c.is_empty() => Vec::new(),
             Some(c) => vec![c.as_str()],
-            None if placeholder(a.default) => Vec::new(),
             None => std::iter::once(a.default)
                 .chain(a.alternates.iter().copied())
                 .collect(),
@@ -839,12 +808,7 @@ impl Keymap {
         let Some(a) = actions().iter().find(|a| a.id == id) else {
             return false;
         };
-        // On no key is a placeholder's default: unmoved.
-        if placeholder(a.default) {
-            self.moved.remove(a.id);
-        } else {
-            self.moved.insert(a.id, String::new());
-        }
+        self.moved.insert(a.id, String::new());
         true
     }
 

@@ -204,13 +204,6 @@ pub(crate) fn copy(st: &mut State, app: &App) {
     copy_of(st, app, cell);
 }
 
-/// Copy position from a key: the frame on screen's. Not the frame the
-/// menu was last opened on, which outlives the menu.
-pub(crate) fn copy_on_screen(st: &mut State, app: &App) {
-    let cell = st.current;
-    copy_of(st, app, cell);
-}
-
 /// The position cell `cell`'s frame shows, copied for Paste position;
 /// said on the status line either way, and in Cull over the picture
 /// too, as a paste and a culling key are.
@@ -278,14 +271,6 @@ pub(crate) fn install(app: &App, state: &Rc<Shared>, worker: &Rc<Worker>) {
         app.on_menu_copy_position(move || {
             if let Some(app) = app_weak.upgrade() {
                 copy(&mut state.borrow_mut(), &app);
-            }
-        });
-    }
-    {
-        let (state, app_weak) = (state.clone(), app.as_weak());
-        app.on_key_copy_position(move || {
-            if let Some(app) = app_weak.upgrade() {
-                copy_on_screen(&mut state.borrow_mut(), &app);
             }
         });
     }

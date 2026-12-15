@@ -281,9 +281,6 @@ export component App inherits Window {
     in property <bool> menu-position-paste: false;
     in property <bool> menu-position-clear: false;
     callback menu-copy-position();
-    /// Copy position from a key: the frame on screen's, never the
-    /// frame a menu was last opened on.
-    callback key-copy-position();
     callback menu-paste-position();
     callback menu-clear-position();
     /// The Settings sheet's Edit in list, every app added, by name;
@@ -4481,22 +4478,6 @@ export component App inherits Window {
             }
             if (chord == "Ctrl+V") {
                 if (!root.sheet-open()) { root.paste-asked(); }
-                return accept;
-            }
-            // The frame menu's position items and Geotag from GPX...,
-            // on no key until one is given in Settings: the names are
-            // the table's placeholders (`keys::placeholder`), which no
-            // press is, and reach here only once an action is bound.
-            if (chord == "(copy-position)") {
-                if (!root.sheet-open()) { root.key-copy-position(); }
-                return accept;
-            }
-            if (chord == "(paste-position)") {
-                if (!root.sheet-open()) { root.menu-paste-position(); }
-                return accept;
-            }
-            if (chord == "(geotag)") {
-                if (!root.sheet-open()) { root.geotag-asked(); }
                 return accept;
             }
             // Import: Lightroom's Ctrl+Shift+I. Needs no frame open,
