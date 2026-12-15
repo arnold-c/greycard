@@ -248,8 +248,9 @@ pub fn camera_zone_of(path: &Path) -> Option<i32> {
     probe_of(path)?.zone
 }
 
-/// The file at `path`'s probe, a picture's or a raw's.
-fn probe_of(path: &Path) -> Option<greycard_core::decode::Probe> {
+/// The file at `path`'s probe, a picture's or a raw's, read from its
+/// head: what a caller with no row for it goes by. Slow on a share.
+pub fn probe_of(path: &Path) -> Option<greycard_core::decode::Probe> {
     if greycard_core::picture::is_picture_path(path) {
         greycard_core::picture::probe_path(path)
     } else {

@@ -63,6 +63,11 @@ pub(crate) struct Asked {
     /// place among `frames`: kept through every change of the fields,
     /// so a zone tried or Replace turned on does not put them back.
     left_out: BTreeSet<usize>,
+    /// Which ask this is (`Positions::geotag_asks`), and whether the
+    /// frames' files are still being read for it off the window's
+    /// thread ([`read_frames`]): nothing is planned until they land.
+    generation: u64,
+    reading: bool,
 }
 
 impl Asked {
@@ -75,6 +80,62 @@ impl Asked {
             plan: Vec::new(),
             moments: Vec::new(),
             left_out: BTreeSet::new(),
+            generation: 0,
+            reading: false,
+        }
+    }
+}
+
+/// A frame whose files the sheet has yet to read, off the window's
+/// thread: its XMP, for another tool's position, unless the window
+/// keeps it already; and its head, for its camera's time and zone,
+/// where the index has no row for it. None under a root that is
+/// offline.
+#[derive(Debug)]
+struct Unread {
+    /// Its place among the sheet's frames, and its file's.
+    frame: usize,
+    file: usize,
+    path: PathBuf,
+    xmp: bool,
+    head: bool,
+}
+
+/// What was read of an [`Unread`] frame.
+#[derive(Debug)]
+struct Read {
+    frame: usize,
+    file: usize,
+    path: PathBuf,
+    /// Another tool's position in its XMP, when the XMP was read.
+    gps: Option<Option<Position>>,
+    /// Its camera's time, the index's form, and its zone, when its head
+    /// was read.
+    head: Option<(Option<String>, Option<i32>)>,
+}
+
+impl Unread {
+    /// The files read, as asked. Slow on a share: never on the
+    /// window's thread.
+    fn read(self) -> Read {
+        let head = self
+            .head
+            .then(|| greycard_library::export_record::probe_of(&self.path))
+            .map(|probe| {
+                let taken = probe.as_ref().and_then(|p| p.taken.as_deref());
+                (
+                    taken.and_then(greycard_library::normalize_taken),
+                    probe.and_then(|p| p.zone),
+                )
+            });
+        Read {
+            gps: self
+                .xmp
+                .then(|| greycard_edit_io::xmp::gps_beside(&self.path)),
+            head,
+            frame: self.frame,
+            file: self.file,
+            path: self.path,
         }
     }
 }
@@ -149,23 +210,12 @@ fn time_words(time: &str, zone: Option<i32>) -> String {
     }
 }
 
-/// The zone file `file`'s camera's clock said it was in: the index's
-/// row's, else the file's own head read, unless it is under a root that
-/// is offline.
-fn camera_zone(st: &State, file: usize) -> Option<i32> {
-    let path = st.files.get(file)?;
-    let row = st
-        .views
-        .index_ids
-        .get(file)
-        .copied()
-        .flatten()
-        .and_then(|id| st.views.index_reader.as_ref()?.by_id(id).ok().flatten());
-    match row {
-        Some(entry) => entry.exif.zone,
-        None if st.views.library.offline.iter().any(|r| path.starts_with(r)) => None,
-        None => greycard_library::export_record::camera_zone_of(path),
-    }
+/// File `file`'s row in the index, when it has one.
+fn index_row(st: &State, file: usize) -> Option<greycard_library::Entry> {
+    // The window's own database, not the file: quick, as the time
+    // shift's info line reads it.
+    let id = st.views.index_ids.get(file).copied().flatten()?;
+    st.views.index_reader.as_ref()?.by_id(id).ok().flatten()
 }
 
 /// The zones offered, after "As the camera recorded it" and "This
@@ -240,38 +290,79 @@ fn local_offset(local: i64) -> i64 {
     i64::from(offset.fix().local_minus_utc())
 }
 
+/// A frame's capture time from its camera's, `camera` (the index's
+/// form), with file `file`'s shift on it: as `geotag::utc_of` takes it,
+/// and as its line says it.
+fn taken_of(st: &State, file: usize, camera: Option<&str>) -> (Option<i64>, String) {
+    let shift = st.sidecars.get(file).map_or(0, |s| s.meta.time_shift);
+    let taken = camera
+        .and_then(greycard_core::exif::seconds_of)
+        .map(|s| s.saturating_add(shift));
+    let time = camera
+        .and_then(|c| crate::panel::time_shift::moved_time(c, shift))
+        .unwrap_or_default();
+    (taken, time)
+}
+
 /// The frame menu's item: the sheet over the selection, its sidecars
 /// read first so a frame standing in from its row says its own
-/// position.
-pub(crate) fn ask(st: &mut State, app: &App) {
+/// position. It opens on what the window knows; the files it lacks
+/// (each frame's XMP, and the head of one the index has no row for)
+/// are read off the window's thread, which on a share takes a while,
+/// and nothing is planned until they land ([`landed`]).
+pub(crate) fn ask(state: &Rc<Shared>, app: &App) {
+    let (generation, unread) = {
+        let mut st = state.borrow_mut();
+        let Some(unread) = open(&mut st, app) else {
+            return;
+        };
+        (st.sheets.position.geotag_asks, unread)
+    };
+    read_frames(state, app, generation, unread);
+}
+
+/// [`ask`]'s sheet put up over what the window knows of the selection,
+/// and the files it has yet to read; none when there is no frame to
+/// geotag.
+fn open(st: &mut State, app: &App) -> Option<Vec<Unread>> {
     let asked_cells = chosen_frames(st);
     let cells = crate::rows::writable_frames(st, app, &asked_cells);
     let files = st.files_of(&cells);
     if files.is_empty() {
-        return;
+        return None;
     }
-    let frames: Vec<Chosen> = files
-        .into_iter()
-        .filter_map(|f| {
-            let key = st.key_of(st.file_cell(f)?)?;
-            let camera = crate::panel::time_shift::camera_time(st, f);
-            let shift = st.sidecars[f].meta.time_shift;
-            Some(Chosen {
-                key,
-                name: file_name(&st.files[f]),
-                taken: camera
-                    .as_deref()
-                    .and_then(greycard_core::exif::seconds_of)
-                    .map(|s| s.saturating_add(shift)),
-                time: camera
-                    .as_deref()
-                    .and_then(|c| crate::panel::time_shift::moved_time(c, shift))
-                    .unwrap_or_default(),
-                zone: camera_zone(st, f),
-                had: shown(st, f, Look::Read),
-            })
-        })
-        .collect();
+    let mut unread = Vec::new();
+    let mut frames: Vec<Chosen> = Vec::new();
+    for f in files {
+        let Some(key) = st.file_cell(f).and_then(|c| st.key_of(c)) else {
+            continue;
+        };
+        let path = st.files[f].clone();
+        let offline = st.views.library.offline.iter().any(|r| path.starts_with(r));
+        let row = index_row(st, f);
+        let camera = crate::panel::time_shift::camera_time_known(st, f);
+        let (taken, time) = taken_of(st, f, camera.as_deref());
+        let chosen = Chosen {
+            key,
+            name: file_name(&path),
+            taken,
+            time,
+            zone: row.as_ref().and_then(|e| e.exif.zone),
+            had: shown(st, f, Look::Kept),
+        };
+        let xmp = !offline && !crate::panel::position::beside_kept(st, &path);
+        let head = !offline && row.is_none();
+        if xmp || head {
+            unread.push(Unread {
+                frame: frames.len(),
+                file: f,
+                path,
+                xmp,
+                head,
+            });
+        }
+        frames.push(chosen);
+    }
     app.set_geotag_title(
         match frames.len() {
             1 => tr!("Geotag {} from GPX", frames[0].name),
@@ -295,9 +386,103 @@ pub(crate) fn ask(st: &mut State, app: &App) {
     app.set_geotag_clock_said(String::new().into());
     app.set_geotag_picked(-1);
     view_anew(app);
-    st.sheets.position.geotag = Some(Asked::new(frames, None));
+    st.sheets.position.geotag_asks += 1;
+    st.sheets.position.geotag = Some(Asked {
+        generation: st.sheets.position.geotag_asks,
+        reading: !unread.is_empty(),
+        ..Asked::new(frames, None)
+    });
     show(st, app);
     app.set_geotag_open(true);
+    Some(unread)
+}
+
+/// The files `unread` read on a thread of their own, and landed on the
+/// sheet of ask `generation` when they are.
+#[cfg(not(test))]
+fn read_frames(state: &Rc<Shared>, app: &App, generation: u64, unread: Vec<Unread>) {
+    if unread.is_empty() {
+        return;
+    }
+    let app_weak = app.as_weak();
+    let spawned = std::thread::Builder::new()
+        .name("greycard geotag reads".into())
+        .spawn(move || {
+            let read: Vec<Read> = unread.into_iter().map(Unread::read).collect();
+            let _ = slint::invoke_from_event_loop(move || {
+                let (Some(app), Some(state)) =
+                    (app_weak.upgrade(), STATE.with(|s| s.borrow().clone()))
+                else {
+                    return;
+                };
+                landed(&mut state.borrow_mut(), &app, generation, read);
+            });
+        });
+    // With no thread to read on, the sheet plans on what it has.
+    if let Err(e) = spawned {
+        tracing::warn!("geotag reads: {e}");
+        landed(&mut state.borrow_mut(), app, generation, Vec::new());
+    }
+}
+
+/// A test reads them where it stands, and lands them at once.
+#[cfg(test)]
+fn read_frames(state: &Rc<Shared>, app: &App, generation: u64, unread: Vec<Unread>) {
+    let read = unread.into_iter().map(Unread::read).collect();
+    landed(&mut state.borrow_mut(), app, generation, read);
+}
+
+/// The frames' files read for ask `generation`, landed: another tool's
+/// position kept for the window as a read of its own keeps it, a camera
+/// time kept for the time shift's info line, and each frame's line and
+/// the plan made again. A sheet asked for again since, or closed, lets
+/// them go, and so does a frame whose file has moved in the list.
+fn landed(st: &mut State, app: &App, generation: u64, read: Vec<Read>) {
+    if st
+        .sheets
+        .position
+        .geotag
+        .as_ref()
+        .is_none_or(|a| a.generation != generation)
+    {
+        return;
+    }
+    for r in read {
+        if st.files.get(r.file) != Some(&r.path) {
+            continue;
+        }
+        if let Some(gps) = r.gps {
+            crate::panel::position::keep_beside(st, r.path.clone(), gps);
+        }
+        let had = shown(st, r.file, Look::Kept);
+        let camera = match &r.head {
+            Some((Some(taken), _)) => {
+                crate::panel::time_shift::seed(st, r.file, taken.clone());
+                Some(taken.clone())
+            }
+            _ => crate::panel::time_shift::camera_time_kept(st, r.file),
+        };
+        let (taken, time) = taken_of(st, r.file, camera.as_deref());
+        let Some(chosen) = st
+            .sheets
+            .position
+            .geotag
+            .as_mut()
+            .and_then(|a| a.frames.get_mut(r.frame))
+        else {
+            continue;
+        };
+        chosen.had = had;
+        chosen.taken = taken;
+        chosen.time = time;
+        if let Some((_, zone)) = r.head {
+            chosen.zone = zone;
+        }
+    }
+    if let Some(asked) = st.sheets.position.geotag.as_mut() {
+        asked.reading = false;
+    }
+    show(st, app);
 }
 
 /// The tolerance the sheet's list is on, in seconds.
@@ -406,8 +591,9 @@ pub(crate) fn show(st: &mut State, app: &App) {
         .map(|correction| zone_words(&frames, zone, correction, fallback))
         .unwrap_or_default();
     let zone_of_frame = |f: &Frame, local| geotag::zone_at(zone, f, local, fallback);
+    // Nothing is planned on frames whose files are still being read.
     asked.plan = match (&asked.track, correction) {
-        (Some(track), Some(correction)) => {
+        (Some(track), Some(correction)) if !asked.reading => {
             let settings = Settings {
                 correction,
                 within,
@@ -777,8 +963,9 @@ pub(crate) fn clock_set(st: &mut State, app: &App) {
     show(st, app);
 }
 
-/// Choose files...: the GPX files picked read off the window's thread
-/// where the chooser answers off it, and taken into the sheet.
+/// Choose files...: the GPX files picked read on a thread of their own,
+/// whichever thread the chooser answers on (the window's, on some
+/// platforms), and taken into the sheet.
 pub(crate) fn choose(st: &State, app: &App) {
     let start = st
         .sheets
@@ -798,24 +985,31 @@ pub(crate) fn choose(st: &State, app: &App) {
             vec!["*.gpx".into(), "*.GPX".into()],
         ),
         move |chosen| {
-            let read = chosen.map(|paths| {
-                paths
-                    .into_iter()
-                    .map(|p| {
-                        let track = Track::read_file(&p);
-                        (p, track)
-                    })
-                    .collect::<Vec<_>>()
-            });
-            let _ = slint::invoke_from_event_loop(move || {
-                let Some(app) = app_weak.upgrade() else {
-                    return;
-                };
-                let Some(state) = STATE.with(|s| s.borrow().clone()) else {
-                    return;
-                };
-                took(&mut state.borrow_mut(), &app, read);
-            });
+            let spawned = std::thread::Builder::new()
+                .name("greycard gpx read".into())
+                .spawn(move || {
+                    let read = chosen.map(|paths| {
+                        paths
+                            .into_iter()
+                            .map(|p| {
+                                let track = Track::read_file(&p);
+                                (p, track)
+                            })
+                            .collect::<Vec<_>>()
+                    });
+                    let _ = slint::invoke_from_event_loop(move || {
+                        let Some(app) = app_weak.upgrade() else {
+                            return;
+                        };
+                        let Some(state) = STATE.with(|s| s.borrow().clone()) else {
+                            return;
+                        };
+                        took(&mut state.borrow_mut(), &app, read);
+                    });
+                });
+            if let Err(e) = spawned {
+                tracing::warn!("gpx read: {e}");
+            }
         },
     );
 }
@@ -1016,7 +1210,7 @@ pub(crate) fn install(app: &App, state: &Rc<Shared>, worker: &Rc<Worker>) {
         let (state, app_weak) = (state.clone(), app.as_weak());
         app.on_geotag_asked(move || {
             if let Some(app) = app_weak.upgrade() {
-                ask(&mut state.borrow_mut(), &app);
+                ask(&state, &app);
             }
         });
     }
@@ -1288,6 +1482,88 @@ mod tests {
         assert_eq!(app.get_status().as_str(), "Geotagged 2 frames");
         app.invoke_undo();
         assert_eq!(positions(&state.borrow()), [None, None, None]);
+    }
+
+    /// The sheet opens on what the window knows, and each frame's XMP
+    /// and head are read off the window's thread: until they land
+    /// nothing is planned, a read for a sheet asked for again since is
+    /// let go, and once landed another tool's position in the XMP is the
+    /// frame's, kept for the window.
+    #[test]
+    fn the_frames_files_are_read_off_the_window_and_landed() {
+        let dir =
+            std::env::temp_dir().join(format!("greycard-geotag-reads-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let raw = dir.join("IMG_0001.CR3");
+        std::fs::write(&raw, b"raw").unwrap();
+        std::fs::write(
+            greycard_edit_io::xmp::short_path(&raw),
+            r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:exif="http://ns.adobe.com/exif/1.0/" exif:GPSLatitude="50,49.776720N" exif:GPSLongitude="0,51.426240W"/></rdf:RDF></x:xmpmeta>"#,
+        )
+        .unwrap();
+        let app = window(1);
+        let (state, _worker) = state_for(&app, vec![raw.clone()]);
+        app.invoke_select(0);
+        app.set_geotag_zones(ModelRc::new(VecModel::from(zone_names())));
+        app.set_geotag_within_index(WITHINS.iter().position(|&s| s == WITHIN).unwrap() as i32);
+        let unread = open(&mut state.borrow_mut(), &app).expect("a frame to geotag");
+        assert_eq!(unread.len(), 1);
+        assert!(unread[0].xmp && unread[0].head, "no row, nothing kept");
+        let generation = state.borrow().sheets.position.geotag_asks;
+        {
+            let mut st = state.borrow_mut();
+            let asked = st.sheets.position.geotag.as_mut().unwrap();
+            assert!(asked.reading);
+            assert_eq!(asked.frames[0].had, None, "nothing read yet");
+            asked.frames[0].taken = greycard_core::exif::seconds_of("2026-11-21 10:05:00");
+            asked.track = Some(walk());
+        }
+        app.set_geotag_zone_index(fixed(0));
+        app.set_geotag_correction("+0:00:00".into());
+        show(&mut state.borrow_mut(), &app);
+        assert!(!app.get_geotag_ready(), "nothing planned while reading");
+        assert_eq!(app.get_geotag_summary(), "");
+
+        let read: Vec<Read> = unread.into_iter().map(Unread::read).collect();
+        landed(&mut state.borrow_mut(), &app, generation - 1, Vec::new());
+        assert!(
+            state
+                .borrow()
+                .sheets
+                .position
+                .geotag
+                .as_ref()
+                .unwrap()
+                .reading,
+            "an older ask's read is let go"
+        );
+        landed(&mut state.borrow_mut(), &app, generation, read);
+        let here = Position::new(50.829612, -0.857104, None);
+        {
+            let st = state.borrow();
+            let asked = st.sheets.position.geotag.as_ref().unwrap();
+            assert!(!asked.reading);
+            assert_eq!(asked.frames[0].had, here, "the XMP's position");
+            assert!(crate::panel::position::beside_kept(&st, &raw), "kept");
+        }
+        // The frame has no camera time to land: stand one in again.
+        state
+            .borrow_mut()
+            .sheets
+            .position
+            .geotag
+            .as_mut()
+            .unwrap()
+            .frames[0]
+            .taken = greycard_core::exif::seconds_of("2026-11-21 10:05:00");
+        show(&mut state.borrow_mut(), &app);
+        assert!(
+            app.get_geotag_summary().contains("already have a position"),
+            "{}",
+            app.get_geotag_summary()
+        );
+        drop(state);
+        crate::testing::remove_dir_retry(&dir);
     }
 
     /// The track line says each file read, the points, and the span in

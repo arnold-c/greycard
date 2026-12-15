@@ -77,6 +77,15 @@ the frame on screen is read for it; the rest of a selection is taken as
 far as the window has read it, so a click over a large selection on a
 share reads no file.
 
+The geotag sheet needs every frame's: it opens on what the window
+knows (the sidecar, the XMPs kept, the index's rows), and reads the
+rest on a thread of its own, each frame's XMP not kept yet and the
+head of a frame the index has no row for, for its camera's time.
+Nothing is planned, and Geotag stays off, until they land; a read for
+a sheet closed or asked for again since is let go. The GPX files
+chosen are read on a thread of their own too, since on some platforms
+the file chooser answers on the window's.
+
 An export writes the same position into its EXIF's GPS directory over
 the camera's, through §895's `Rights::position` and its writer. The
 position set here rides in the frame's words from the window; with
