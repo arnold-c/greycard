@@ -1044,9 +1044,11 @@ fn took(
                 names.push(name);
                 tracks.push(track);
             }
+            // Why goes to the log: the parser's words, or the system's,
+            // are no sentence of the window's.
             Err(e) => {
                 tracing::warn!("{}: {e}", path.display());
-                failed.push(tr!("{name} would not read: {e}", name = name, e = e));
+                failed.push(tr!("{name} would not read", name = name));
             }
         }
     }
@@ -1584,6 +1586,30 @@ mod tests {
         assert_eq!(
             app.get_geotag_track(),
             "walk.gpx, 61 points, 2026-11-21 10:00:00\u{2013}11:00:00 UTC"
+        );
+    }
+
+    /// A file that would not read is named on the track line, and why
+    /// goes to the log alone.
+    #[test]
+    fn a_track_that_would_not_read_is_named_and_why_is_logged() {
+        let app = window(1);
+        let (state, _worker) = state_for(&app, folder(1));
+        state.borrow_mut().sheets.position.geotag = Some(Asked::new(
+            vec![chosen("a.tif", Some("2026-11-21 11:30:00"), false)],
+            None,
+        ));
+        took(
+            &mut state.borrow_mut(),
+            &app,
+            Ok(vec![
+                (PathBuf::from("/walks/walk.gpx"), Ok(walk())),
+                (PathBuf::from("/walks/bad.gpx"), Err(gpx::Error::NoPoints)),
+            ]),
+        );
+        assert_eq!(
+            app.get_geotag_track(),
+            "walk.gpx, 61 points, 2026-11-21 10:00:00\u{2013}11:00:00 UTC; bad.gpx would not read"
         );
     }
 
