@@ -137,8 +137,8 @@ position set here, and the camera's own stays in the raw.
 ## Left for later
 
 - A map, and a tracker's API (Dawarich, GeoPulse) in place of a file.
-- The camera's own `OffsetTimeOriginal` as the zone the sheet starts
-  at, where the file has one: [the camera's-zone note](geotagging-the-cameras-own-zone.md).
+- The camera's own `OffsetTimeOriginal` as the zone each frame is
+  read in, where the file has one: a pull request of its own.
 - The track seen in time and drawn, with no map under it: a pull
   request of its own, since a map is coming and the track belongs on
   it.

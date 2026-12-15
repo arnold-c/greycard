@@ -304,9 +304,7 @@ macro_rules! taken_at {
 /// Schema 35 adds `gps_lat`, `gps_lon` and `gps_alt`: where the
 /// camera's GPS put the frame (`Probe::gps`), NULL for none, so the
 /// geotag sheet knows which frames have a position without reading a
-/// header, and `capture_zone`: the zone the camera's clock said it
-/// was in, minutes east of UTC (`Probe::zone`), NULL where the file
-/// says none, which the sheet matches by. Where the step adds them,
+/// header. Where the step adds them,
 /// it marks every row's EXIF unread ([`WHEN_ADDED`]), and the next
 /// pass over its folder reads each file's head again, once.
 const MIGRATIONS: &[(i32, &str)] = &[
@@ -498,7 +496,7 @@ const MIGRATIONS: &[(i32, &str)] = &[
         "UPDATE files SET style_read = 0
              WHERE make LIKE 'OLYMPUS%' OR make LIKE 'OM Digital%';",
     ),
-    // The camera's GPS and its clock's zone come in NULL
+    // The camera's GPS comes in NULL
     // (`COLUMNS_ADDED`); where they are added, every row's EXIF is
     // read again once (`WHEN_ADDED`).
     (34, ""),
@@ -529,7 +527,6 @@ const COLUMNS_ADDED: &[(i32, &str, &str)] = &[
     (34, "gps_lat", "REAL"),
     (34, "gps_lon", "REAL"),
     (34, "gps_alt", "REAL"),
-    (34, "capture_zone", "INTEGER"),
 ];
 
 /// [`COLUMNS_ADDED`]'s for the step from `from`, each where `files`
@@ -704,8 +701,7 @@ CREATE TABLE IF NOT EXISTS files (
     shot          INTEGER,
     gps_lat       REAL,
     gps_lon       REAL,
-    gps_alt       REAL,
-    capture_zone  INTEGER
+    gps_alt       REAL
 );
 CREATE INDEX IF NOT EXISTS files_folder ON files(folder);
 CREATE INDEX IF NOT EXISTS files_hash ON files(hash);
@@ -801,7 +797,7 @@ const COLUMNS: &str = "files.id, files.path, files.size, files.mtime, files.hash
     files.maker, files.style, files.style_fixed, files.peripheral, files.edited, \
     files.turns, files.exported, files.mosaic, files.taken_at, files.shift, files.focus, \
     files.camera_frame, files.lift, files.own_render, files.style_recipe, files.bracket, \
-    files.shot, files.gps_lat, files.gps_lon, files.gps_alt, files.capture_zone";
+    files.shot, files.gps_lat, files.gps_lon, files.gps_alt";
 
 /// The columns [`RowMeta`] is read from, in the order `row_meta`
 /// reads them, after the path.
@@ -954,9 +950,6 @@ pub struct Exif {
     pub start: FrameStart,
     /// Where the camera's GPS put the frame (`Probe::gps`).
     pub gps: Option<Position>,
-    /// The zone the camera's clock said it was in, in minutes east of
-    /// UTC (`Probe::zone`).
-    pub zone: Option<i32>,
 }
 
 /// A row's focus score in SQL, over a `files` row: nought to one, the
@@ -1138,7 +1131,6 @@ impl Exif {
                 own_render: probe.own_render,
             },
             gps: probe.gps.map(Position::from),
-            zone: probe.zone,
         }
     }
 
@@ -3444,9 +3436,6 @@ fn entry(row: &rusqlite::Row<'_>) -> rusqlite::Result<Entry> {
                 own_render: row.get::<_, i64>(34)? != 0,
             },
             gps: gps_of_columns(row.get(38)?, row.get(39)?, row.get(40)?),
-            zone: row
-                .get::<_, Option<i64>>(41)?
-                .and_then(|z| i32::try_from(z).ok()),
         },
         meta,
         sidecar: row

@@ -39,9 +39,6 @@ export component GeotagSheet inherits Rectangle {
     in property <string> geotag-refusal;
     /// The counts, a line each.
     in property <string> geotag-summary;
-    /// Where the zone chosen and what the frames' cameras said
-    /// disagree; empty when they agree.
-    in property <string> geotag-warning;
     in property <[GeotagRow]> geotag-rows;
     property <length> row-height: 24px;
     // A pale orange band under the line of a frame left as it is.
@@ -178,12 +175,6 @@ export component GeotagSheet inherits Rectangle {
                     color: Theme.text-secondary;
                     wrap: word-wrap;
                 }
-                if root.geotag-warning != "": Text {
-                    text: root.geotag-warning;
-                    font-size: SheetText.body;
-                    color: Theme.warn-red;
-                    wrap: word-wrap;
-                }
                 // Each frame's line: its name, its time, and what a
                 // geotag does to it, on a blue band where Geotag writes
                 // its position and a pale orange one where the frame is
@@ -244,8 +235,7 @@ export component GeotagSheet inherits Rectangle {
                                 overflow: elide;
                                 vertical-alignment: center;
                             }
-                            // The time and the zone the camera's clock
-                            // said it was in.
+                            // The capture time, its shift on it.
                             Text {
                                 width: 210px;
                                 text: row.time;

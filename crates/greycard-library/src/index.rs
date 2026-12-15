@@ -3276,9 +3276,9 @@ fn write_looked(
                          make, model, camera, lens, iso, focal, aperture, shutter, taken, \
                          maker, style, style_fixed, peripheral, style_read, mosaic, \
                          camera_frame, lift, own_render, exif_unread, style_recipe, bracket, shot, \
-                         gps_lat, gps_lon, gps_alt, capture_zone) \
+                         gps_lat, gps_lon, gps_alt) \
                          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, \
-                         ?, ?, ?, ?, ?, ?, ?)",
+                         ?, ?, ?, ?, ?, ?)",
                     )?
                     .execute(params![
                         key,
@@ -3312,7 +3312,6 @@ fn write_looked(
                         crate::gps_columns(exif.gps).0,
                         crate::gps_columns(exif.gps).1,
                         crate::gps_columns(exif.gps).2,
-                        exif.zone,
                     ])?;
                     let id = tx.last_insert_rowid();
                     write_meta(tx, id, seen)?;
@@ -3403,7 +3402,7 @@ fn update_file(
          taken = ?, maker = ?, style = ?, style_fixed = ?, peripheral = ?, style_read = 1, \
          style_failed = NULL, camera_frame = ?, style_recipe = ?, mosaic = ?, lift = ?, \
          own_render = ?, focus = NULL, missing_since = NULL, bracket = ?, shot = ?, \
-         gps_lat = ?, gps_lon = ?, gps_alt = ?, capture_zone = ?, \
+         gps_lat = ?, gps_lon = ?, gps_alt = ?, \
          whole_hash = NULL, exif_unread = NULL WHERE id = ?",
     )?
     .execute(params![
@@ -3433,7 +3432,6 @@ fn update_file(
         crate::gps_columns(exif.gps).0,
         crate::gps_columns(exif.gps).1,
         crate::gps_columns(exif.gps).2,
-        exif.zone,
         id
     ])?;
     Ok(())
@@ -3467,7 +3465,7 @@ fn write_exif(tx: &Transaction<'_>, id: i64, exif: &Exif) -> Result<()> {
          aperture = ?, shutter = ?, taken = ?, maker = ?, style = ?, style_fixed = ?, \
          peripheral = ?, style_read = 1, style_failed = NULL, camera_frame = ?, \
          style_recipe = ?, mosaic = ?, lift = ?, own_render = ?, bracket = ?, shot = ?, \
-         gps_lat = ?, gps_lon = ?, gps_alt = ?, capture_zone = ?, exif_unread = NULL WHERE id = ?",
+         gps_lat = ?, gps_lon = ?, gps_alt = ?, exif_unread = NULL WHERE id = ?",
     )?
     .execute(params![
         exif.make,
@@ -3493,7 +3491,6 @@ fn write_exif(tx: &Transaction<'_>, id: i64, exif: &Exif) -> Result<()> {
         crate::gps_columns(exif.gps).0,
         crate::gps_columns(exif.gps).1,
         crate::gps_columns(exif.gps).2,
-        exif.zone,
         id
     ])?;
     Ok(())
@@ -8254,7 +8251,7 @@ pub(crate) mod tests {
                      ALTER TABLE files DROP COLUMN style_recipe; \
                      ALTER TABLE files DROP COLUMN bracket; ALTER TABLE files DROP COLUMN shot; \
                      ALTER TABLE files DROP COLUMN gps_lat; ALTER TABLE files DROP COLUMN gps_lon; \
-                     ALTER TABLE files DROP COLUMN gps_alt; ALTER TABLE files DROP COLUMN capture_zone; \
+                     ALTER TABLE files DROP COLUMN gps_alt; \
                      PRAGMA user_version = 21;",
                 )
                 .unwrap();
@@ -8837,53 +8834,6 @@ pub(crate) mod tests {
             )
             .unwrap();
         assert_eq!(unread, 0, "and once");
-        drop(lib);
-        greycard_core::testing::remove_dir_retry(&dir);
-    }
-
-    /// The zone a camera's clock said it was in is in the row and the
-    /// entry, none for a frame that says none; a library from before
-    /// the column reads every row's head again, once, and learns it.
-    #[test]
-    fn the_camera_s_zone_is_kept_in_the_row_and_learned_by_a_library_without_it() {
-        use crate::fixture::write_frame_in;
-        let dir = scratch("capture-zone");
-        let db = dir.join("library.sqlite");
-        let shoot_dir = dir.join("shoot");
-        std::fs::create_dir_all(&shoot_dir).unwrap();
-        let summer = shoot_dir.join("summer.tif");
-        write_frame_in(&summer, &R5, 1, "+01:00");
-        let plain = shoot_dir.join("plain.tif");
-        write_frame(&plain, &A7, 2);
-        let zones = |lib: &Library| -> Vec<(String, Option<i64>)> {
-            lib.conn
-                .prepare("SELECT name, capture_zone FROM files ORDER BY name")
-                .unwrap()
-                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
-                .unwrap()
-                .collect::<rusqlite::Result<_>>()
-                .unwrap()
-        };
-        let read = [
-            ("plain.tif".to_string(), None),
-            ("summer.tif".to_string(), Some(60)),
-        ];
-        {
-            let mut lib = Library::open(&db).unwrap();
-            lib.index_folder(&shoot_dir, &mut quiet()).unwrap();
-            assert_eq!(zones(&lib), read);
-            assert_eq!(lib.by_path(&summer).unwrap().unwrap().exif.zone, Some(60));
-            assert_eq!(lib.by_path(&plain).unwrap().unwrap().exif.zone, None);
-            lib.conn
-                .execute_batch(
-                    "ALTER TABLE files DROP COLUMN capture_zone; PRAGMA user_version = 34;",
-                )
-                .unwrap();
-        }
-        let mut lib = Library::open(&db).unwrap();
-        assert!(zones(&lib).iter().all(|(_, z)| z.is_none()));
-        lib.index_folder(&shoot_dir, &mut quiet()).unwrap();
-        assert_eq!(zones(&lib), read, "read again");
         drop(lib);
         greycard_core::testing::remove_dir_retry(&dir);
     }

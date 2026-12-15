@@ -59,17 +59,6 @@ pub fn write_frame_at(path: &Path, frame: &Frame<'_>, seed: u16, gps: Position) 
     write_frame_with(path, frame, 4, 3, &data, camera);
 }
 
-/// [`write_frame`] whose camera's clock said it was in `zone`, EXIF's
-/// `OffsetTimeOriginal` (`+01:00`).
-pub fn write_frame_in(path: &Path, frame: &Frame<'_>, seed: u16, zone: &str) {
-    let data: Vec<u16> = (0..36).map(|i| (i as u16).wrapping_add(seed)).collect();
-    let camera = Camera {
-        zone: Some(zone.into()),
-        ..Camera::default()
-    };
-    write_frame_with(path, frame, 4, 3, &data, camera);
-}
-
 fn write_frame_of_with_subseconds(
     path: &Path,
     frame: &Frame<'_>,
@@ -92,8 +81,6 @@ struct Camera<'a> {
     subseconds: Option<&'a str>,
     /// Where its GPS put it.
     gps: Option<rawler::exif::ExifGPS>,
-    /// The zone its clock said it was in.
-    zone: Option<String>,
 }
 
 fn write_frame_with(
@@ -104,11 +91,7 @@ fn write_frame_with(
     data: &[u16],
     camera: Camera<'_>,
 ) {
-    let Camera {
-        subseconds,
-        gps,
-        zone,
-    } = camera;
+    let Camera { subseconds, gps } = camera;
     let metadata = RawMetadata {
         exif: RawExif {
             exposure_time: Some(Rational::new(frame.shutter.0, frame.shutter.1)),
@@ -119,7 +102,6 @@ fn write_frame_with(
             focal_length: Some(Rational::new(frame.focal.0, frame.focal.1)),
             lens_model: Some(frame.lens.into()),
             gps,
-            offset_time_original: zone,
             ..RawExif::default()
         },
         model: frame.model.into(),

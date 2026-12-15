@@ -1405,33 +1405,6 @@ pub fn zone_text(minutes: i32) -> String {
     format!("{sign}{:02}:{:02}", m / 60, m % 60)
 }
 
-/// [`zone_text`] read back: minutes east of UTC from EXIF's `+HH:MM`
-/// or `-HH:MM` (the colon may be left out, as ISO 8601's basic form
-/// does, and `Z` is UTC). None for anything else, and for a zone no
-/// place keeps: past 14 hours, or minutes past 59.
-pub fn zone_of_text(text: &str) -> Option<i32> {
-    let s = text.trim();
-    if s == "Z" {
-        return Some(0);
-    }
-    let (sign, rest) = match s.as_bytes().first()? {
-        b'+' => (1, &s[1..]),
-        b'-' => (-1, &s[1..]),
-        _ => return None,
-    };
-    let digits = match rest.len() {
-        5 if rest.as_bytes()[2] == b':' => format!("{}{}", &rest[..2], &rest[3..]),
-        4 => rest.to_string(),
-        _ => return None,
-    };
-    if !digits.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    let (h, m): (i32, i32) = (digits[..2].parse().ok()?, digits[2..].parse().ok()?);
-    let minutes = h * 60 + m;
-    (m < 60 && minutes <= 14 * 60).then_some(sign * minutes)
-}
-
 /// The place a file's GPS directory gives; none when it gives no
 /// latitude and longitude, or one off the globe, or marks its fix void
 /// (`GPSStatus` V), or gives 0,0 exactly, which is what a body with a
@@ -2273,26 +2246,6 @@ mod tests {
         // Something else is left alone.
         assert_eq!(with_xmp(vec![1, 2, 3], &pv), vec![1, 2, 3]);
         assert_eq!(crc32(b"IEND"), 0xAE42_6082);
-    }
-
-    #[test]
-    fn a_zone_reads_back_from_its_text_and_nonsense_is_none() {
-        for minutes in [0, 60, -300, 330, 345, -210, 840, -720] {
-            assert_eq!(
-                zone_of_text(&zone_text(minutes)),
-                Some(minutes),
-                "{minutes}"
-            );
-        }
-        assert_eq!(zone_of_text(" +01:00 "), Some(60));
-        assert_eq!(zone_of_text("+0100"), Some(60));
-        assert_eq!(zone_of_text("Z"), Some(0));
-        assert_eq!(zone_of_text("-00:00"), Some(0));
-        for nonsense in [
-            "", "   ", "+1:00", "01:00", "+15:00", "+01:60", "+01:3", "±01:00", "+01:00x",
-        ] {
-            assert_eq!(zone_of_text(nonsense), None, "{nonsense:?}");
-        }
     }
 
     #[test]

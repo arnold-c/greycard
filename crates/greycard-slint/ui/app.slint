@@ -2788,7 +2788,6 @@ export component App inherits Window {
     in-out property <bool> geotag-replace: false;
     in property <string> geotag-refusal;
     in property <string> geotag-summary;
-    in property <string> geotag-warning;
     in property <[GeotagRow]> geotag-rows: [];
     callback geotag-row-clicked(int);
     in property <int> geotag-count: 0;
@@ -7647,7 +7646,6 @@ export component App inherits Window {
         geotag-replace <=> root.geotag-replace;
         geotag-refusal: root.geotag-refusal;
         geotag-summary: root.geotag-summary;
-        geotag-warning: root.geotag-warning;
         geotag-rows: root.geotag-rows;
         geotag-row-clicked(row) => { root.geotag-row-clicked(row); }
         geotag-count: root.geotag-count;

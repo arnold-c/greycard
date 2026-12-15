@@ -2,9 +2,8 @@
 //! chosen placed on a GPX track by when they were taken.
 //!
 //! The sheet asks for the track (one GPX file or several, joined), the
-//! zone the camera's clock was set to (each frame's own as its camera
-//! recorded it, `OffsetTimeOriginal`; this computer's, taken at each
-//! frame's own date; or a fixed one), a correction for a clock that was
+//! zone the camera's clock was set to (this computer's, taken at each
+//! frame's own date, or a fixed one), a correction for a clock that was
 //! off, how near in time a point must be, and whether a frame with a
 //! position already takes the track's. As each is changed it shows what
 //! Geotag would do: how many frames match, how many are outside the
@@ -23,7 +22,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use greycard_edit::meta::{Change, Position};
-use greycard_edit_io::geotag::{self, Frame, Outcome, Settings, Tally, WITHIN, WITHINS, Zone};
+use greycard_edit_io::geotag::{self, Frame, Outcome, Settings, Tally, WITHIN, WITHINS};
 use greycard_edit_io::gpx::{self, Track};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
@@ -73,8 +72,8 @@ impl Asked {
 
 /// A frame whose files the sheet has yet to read, off the window's
 /// thread: its XMP, for another tool's position, unless the window
-/// keeps it already; and its head, for its camera's time and zone,
-/// where the index has no row for it. None under a root that is
+/// keeps it already; and its head, for its camera's time, where neither
+/// the window nor the index has it. None under a root that is
 /// offline.
 #[derive(Debug)]
 struct Unread {
@@ -94,9 +93,8 @@ struct Read {
     path: PathBuf,
     /// Another tool's position in its XMP, when the XMP was read.
     gps: Option<Option<Position>>,
-    /// Its camera's time, the index's form, and its zone, when its head
-    /// was read.
-    head: Option<(Option<String>, Option<i32>)>,
+    /// Its camera's time, the index's form, when its head was read.
+    head: Option<Option<String>>,
 }
 
 impl Unread {
@@ -107,11 +105,10 @@ impl Unread {
             .head
             .then(|| greycard_library::export_record::probe_of(&self.path))
             .map(|probe| {
-                let taken = probe.as_ref().and_then(|p| p.taken.as_deref());
-                (
-                    taken.and_then(greycard_library::normalize_taken),
-                    probe.and_then(|p| p.zone),
-                )
+                probe
+                    .as_ref()
+                    .and_then(|p| p.taken.as_deref())
+                    .and_then(greycard_library::normalize_taken)
             });
         Read {
             gps: self
@@ -134,9 +131,6 @@ struct Chosen {
     taken: Option<i64>,
     /// Its capture time in the index's form, for its line.
     time: String,
-    /// The zone its camera's clock said it was in, minutes east of UTC:
-    /// none where the file says none.
-    zone: Option<i32>,
     /// The position it has already, as the window shows it: set here,
     /// its XMP's, or its camera's.
     had: Option<Position>,
@@ -184,61 +178,23 @@ fn moves_far(had: Option<Position>, outcome: Option<&Outcome>) -> bool {
     ) && moved_by(had, outcome).is_some_and(|m| m > FAR)
 }
 
-/// A frame's time as its line says it: the capture time and, where the
-/// camera said one, the zone its clock was in, as EXIF spells it.
-fn time_words(time: &str, zone: Option<i32>) -> String {
-    match zone {
-        Some(z) if !time.is_empty() => {
-            format!("{time} {}", greycard_core::exif::zone_text(z))
-        }
-        _ => time.to_string(),
-    }
-}
-
-/// File `file`'s row in the index, when it has one.
-fn index_row(st: &State, file: usize) -> Option<greycard_library::Entry> {
-    // The window's own database, not the file: quick, as the time
-    // shift's info line reads it.
-    let id = st.views.index_ids.get(file).copied().flatten()?;
-    st.views.index_reader.as_ref()?.by_id(id).ok().flatten()
-}
-
-/// The zones offered, after "As the camera recorded it" and "This
-/// computer's": minutes east of UTC.
+/// The zones offered, after "This computer's": minutes east of UTC.
 fn zones() -> Vec<i32> {
     geotag::zones()
 }
 
-/// The list's place for each frame's own zone, the fallback this
-/// computer's.
-const AS_RECORDED: i32 = 0;
-/// The list's place for this computer's zone, whatever the frames say.
-const THIS_COMPUTER: i32 = 1;
+/// The list's place for this computer's zone, where the sheet opens.
+const THIS_COMPUTER: i32 = 0;
 /// The list's place of the first fixed zone.
-const FIXED_FROM: usize = 2;
+const FIXED_FROM: usize = 1;
 
-/// The zones' names as the sheet's list shows them: each frame's own
-/// first, then this computer's, then the fixed ones west to east.
+/// The zones' names as the sheet's list shows them: this computer's
+/// first, then the fixed ones west to east.
 fn zone_names() -> Vec<slint::SharedString> {
-    [tr!("As the camera recorded it"), tr!("This computer's")]
-        .into_iter()
+    std::iter::once(tr!("This computer's"))
         .chain(zones().into_iter().map(geotag::zone_name))
         .map(Into::into)
         .collect()
-}
-
-/// The list's place the sheet opens on: the zone the first frame that
-/// says one says, so the list names it; each frame's own where that is
-/// not on the list; else, no frame saying one, this computer's. Frames
-/// that say another are warned of (`zone_words`).
-fn first_zone(frames: &[Chosen]) -> i32 {
-    match frames.iter().find_map(|c| c.zone) {
-        Some(said) => zones()
-            .iter()
-            .position(|&z| z == said)
-            .map_or(AS_RECORDED, |i| (FIXED_FROM + i) as i32),
-        None => THIS_COMPUTER,
-    }
 }
 
 /// A tolerance as the sheet's list and its lines say it.
@@ -292,7 +248,7 @@ fn taken_of(st: &State, file: usize, camera: Option<&str>) -> (Option<i64>, Stri
 /// The frame menu's item: the sheet over the selection, its sidecars
 /// read first so a frame standing in from its row says its own
 /// position. It opens on what the window knows; the files it lacks
-/// (each frame's XMP, and the head of one the index has no row for)
+/// (each frame's XMP, and the head of one whose camera time it lacks)
 /// are read off the window's thread, which on a share takes a while,
 /// and nothing is planned until they land ([`landed`]).
 pub(crate) fn ask(state: &Rc<Shared>, app: &App) {
@@ -324,7 +280,6 @@ fn open(st: &mut State, app: &App) -> Option<Vec<Unread>> {
         };
         let path = st.files[f].clone();
         let offline = st.views.library.offline.iter().any(|r| path.starts_with(r));
-        let row = index_row(st, f);
         let camera = crate::panel::time_shift::camera_time_known(st, f);
         let (taken, time) = taken_of(st, f, camera.as_deref());
         let chosen = Chosen {
@@ -332,11 +287,10 @@ fn open(st: &mut State, app: &App) -> Option<Vec<Unread>> {
             name: file_name(&path),
             taken,
             time,
-            zone: row.as_ref().and_then(|e| e.exif.zone),
             had: shown(st, f, Look::Kept),
         };
         let xmp = !offline && !crate::panel::position::beside_kept(st, &path);
-        let head = !offline && row.is_none();
+        let head = !offline && camera.is_none();
         if xmp || head {
             unread.push(Unread {
                 frame: frames.len(),
@@ -357,7 +311,7 @@ fn open(st: &mut State, app: &App) -> Option<Vec<Unread>> {
     );
     app.set_geotag_track(String::new().into());
     app.set_geotag_zones(ModelRc::new(VecModel::from(zone_names())));
-    app.set_geotag_zone_index(first_zone(&frames));
+    app.set_geotag_zone_index(THIS_COMPUTER);
     app.set_geotag_correction(crate::panel::time_shift::field(0).into());
     let withins: Vec<slint::SharedString> =
         WITHINS.iter().map(|&s| within_words(s).into()).collect();
@@ -434,7 +388,7 @@ fn landed(st: &mut State, app: &App, generation: u64, read: Vec<Read>) {
         }
         let had = shown(st, r.file, Look::Kept);
         let camera = match &r.head {
-            Some((Some(taken), _)) => {
+            Some(Some(taken)) => {
                 crate::panel::time_shift::seed(st, r.file, taken.clone());
                 Some(taken.clone())
             }
@@ -453,9 +407,6 @@ fn landed(st: &mut State, app: &App, generation: u64, read: Vec<Read>) {
         chosen.had = had;
         chosen.taken = taken;
         chosen.time = time;
-        if let Some((_, zone)) = r.head {
-            chosen.zone = zone;
-        }
     }
     if let Some(asked) = st.sheets.position.geotag.as_mut() {
         asked.reading = false;
@@ -471,74 +422,13 @@ fn within_of(app: &App) -> i64 {
         .unwrap_or(WITHIN)
 }
 
-/// The zone the sheet's list is on: whether each frame's own is taken,
-/// and the fallback, None for this computer's, else seconds east of
-/// UTC.
-fn zone_of(app: &App) -> (Zone, Option<i64>) {
-    match app.get_geotag_zone_index() {
-        AS_RECORDED => (Zone::Camera, None),
-        THIS_COMPUTER => (Zone::Chosen, None),
-        i => (
-            Zone::Chosen,
-            usize::try_from(i)
-                .ok()
-                .and_then(|i| zones().get(i.checked_sub(FIXED_FROM)?).copied())
-                .map(|m| i64::from(m) * 60),
-        ),
-    }
-}
-
-/// What the zones of the frames say beside the zone chosen: under the
-/// cameras' own, how many say none and are read at this computer's;
-/// under one chosen, which zones the cameras said where they said more
-/// than one, and how many say another than the one chosen, and which
-/// most say. Empty when there is nothing to say.
-fn zone_words(
-    frames: &[Frame],
-    zone: Zone,
-    correction: i64,
-    fallback: impl Fn(i64) -> i64,
-) -> String {
-    match zone {
-        Zone::Camera => {
-            let silent = frames
-                .iter()
-                .filter(|f| f.taken.is_some() && f.zone.is_none())
-                .count();
-            if silent == 0 {
-                String::new()
-            } else {
-                tr!("{n} frame says no zone and is read at this computer's."
-                    | "{n} frames say no zone and are read at this computer's." % silent)
-            }
-        }
-        Zone::Chosen => {
-            let said = geotag::zones_said(frames);
-            let mixed = (said.len() > 1).then(|| {
-                tr!(
-                    "The frames' cameras said more than one zone: {zones}. The sheet opens on the first; \"As the camera recorded it\" reads each frame in its own.",
-                    zones = said
-                        .iter()
-                        .map(|&z| geotag::zone_name(z))
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                )
-            });
-            let against = geotag::disagreeing(frames, correction, fallback).map(|(n, said)| {
-                tr!(
-                    "{n} frame says its camera's clock was at {zone}, not the zone chosen."
-                        | "{n} frames say their camera's clock was at {zone}, not the zone chosen."
-                            % n,
-                    zone = geotag::zone_name(said)
-                )
-            });
-            mixed
-                .into_iter()
-                .chain(against)
-                .collect::<Vec<_>>()
-                .join("\n")
-        }
-    }
+/// The zone the sheet's list is on: None for this computer's, else
+/// seconds east of UTC.
+fn zone_of(app: &App) -> Option<i64> {
+    usize::try_from(app.get_geotag_zone_index())
+        .ok()
+        .and_then(|i| zones().get(i.checked_sub(FIXED_FROM)?).copied())
+        .map(|m| i64::from(m) * 60)
 }
 
 /// The sheet's words, its lines, and its button, from its fields.
@@ -558,16 +448,11 @@ pub(crate) fn show(st: &mut State, app: &App) {
         .iter()
         .map(|c| Frame {
             taken: c.taken,
-            zone: c.zone,
             has_position: c.had.is_some(),
         })
         .collect();
-    let (zone, fixed) = zone_of(app);
-    let fallback = |local| fixed.unwrap_or_else(|| local_offset(local));
-    let warning = correction
-        .map(|correction| zone_words(&frames, zone, correction, fallback))
-        .unwrap_or_default();
-    let zone_of_frame = |f: &Frame, local| geotag::zone_at(zone, f, local, fallback);
+    let fixed = zone_of(app);
+    let zone = |local| fixed.unwrap_or_else(|| local_offset(local));
     // Nothing is planned on frames whose files are still being read.
     asked.plan = match (&asked.track, correction) {
         (Some(track), Some(correction)) if !asked.reading => {
@@ -576,7 +461,7 @@ pub(crate) fn show(st: &mut State, app: &App) {
                 within,
                 replace: app.get_geotag_replace(),
             };
-            let mut plan = geotag::plan(&frames, track, zone_of_frame, &settings);
+            let mut plan = geotag::plan(&frames, track, zone, &settings);
             geotag::leave_out(&mut plan, asked.left_out.iter().copied());
             plan
         }
@@ -639,7 +524,7 @@ pub(crate) fn show(st: &mut State, app: &App) {
         .take(ROWS_SHOWN)
         .map(|(i, c)| GeotagRow {
             name: c.name.clone().into(),
-            time: time_words(&c.time, c.zone).into(),
+            time: c.time.clone().into(),
             off: matches!(asked.plan.get(i), Some(Outcome::Outside | Outcome::Untimed)),
             will: matches!(asked.plan.get(i), Some(Outcome::Placed { .. })),
             left: matches!(asked.plan.get(i), Some(Outcome::LeftOut(_))),
@@ -686,7 +571,6 @@ pub(crate) fn show(st: &mut State, app: &App) {
         .collect();
     app.set_geotag_refusal(refusal.into());
     app.set_geotag_summary(summary.into());
-    app.set_geotag_warning(warning.into());
     app.set_geotag_rows(ModelRc::new(VecModel::from(rows)));
     app.set_geotag_count(tally.placed as i32);
     app.set_geotag_ready(tally.placed > 0);
@@ -995,15 +879,14 @@ mod tests {
         (FIXED_FROM + zones().iter().position(|&z| z == minutes).unwrap()) as i32
     }
 
-    /// A frame at `time` with no zone; one that `has_position` has the
-    /// walk's start, the equator at the meridian.
+    /// A frame at `time`; one that `has_position` has the walk's
+    /// start, the equator at the meridian.
     fn chosen(name: &str, time: Option<&str>, has_position: bool) -> Chosen {
         Chosen {
             key: Key::file(name),
             name: name.into(),
             taken: time.and_then(greycard_core::exif::seconds_of),
             time: time.unwrap_or_default().into(),
-            zone: None,
             had: has_position.then(|| Position::new(0.0, 0.0, None).unwrap()),
         }
     }
@@ -1295,102 +1178,6 @@ mod tests {
         );
     }
 
-    /// A frame whose camera said its zone is read in it under "As the
-    /// camera recorded it", where the sheet opens when any frame says
-    /// one; a zone chosen that the frames disagree with is warned of,
-    /// and frames that say none are counted under the cameras' own.
-    #[test]
-    fn the_cameras_own_zone_matches_and_a_zone_against_it_is_warned_of() {
-        let app = window(1);
-        let (state, _worker) = state_for(&app, folder(1));
-        app.set_geotag_zones(ModelRc::new(VecModel::from(zone_names())));
-        app.set_geotag_withins(ModelRc::new(VecModel::from(
-            WITHINS
-                .iter()
-                .map(|&s| within_words(s).into())
-                .collect::<Vec<slint::SharedString>>(),
-        )));
-        app.set_geotag_within_index(WITHINS.iter().position(|&s| s == WITHIN).unwrap() as i32);
-        app.set_geotag_correction("+0:00:00".into());
-        // On summer time in November: 11:30 at +01:00 is 10:30 UTC, on
-        // the walk; read at UTC it is past the walk's end.
-        let summer = Chosen {
-            zone: Some(60),
-            ..chosen("a.tif", Some("2026-11-21 11:30:00"), false)
-        };
-        let silent = chosen("b.tif", Some("2026-11-21 10:30:00"), false);
-        assert_eq!(first_zone(std::slice::from_ref(&summer)), fixed(60));
-        assert_eq!(first_zone(std::slice::from_ref(&silent)), THIS_COMPUTER);
-        state.borrow_mut().sheets.position.geotag = Some(Asked::new(vec![summer], Some(walk())));
-        app.set_geotag_zone_index(AS_RECORDED);
-        show(&mut state.borrow_mut(), &app);
-        assert_eq!(app.get_geotag_count(), 1);
-        assert_eq!(app.get_geotag_warning(), "");
-        app.set_geotag_zone_index(fixed(0));
-        show(&mut state.borrow_mut(), &app);
-        assert_eq!(app.get_geotag_count(), 0);
-        assert_eq!(
-            app.get_geotag_warning(),
-            "1 frame says its camera's clock was at UTC+01:00, not the zone chosen."
-        );
-        // A frame that says no zone is counted under the cameras' own.
-        state
-            .borrow_mut()
-            .sheets
-            .position
-            .geotag
-            .as_mut()
-            .unwrap()
-            .frames
-            .push(silent);
-        app.set_geotag_zone_index(AS_RECORDED);
-        show(&mut state.borrow_mut(), &app);
-        assert_eq!(
-            app.get_geotag_warning(),
-            "1 frame says no zone and is read at this computer's."
-        );
-    }
-
-    /// The sheet opens on the zone the first frame's camera said, named
-    /// in the list; where the cameras said more than one it says which,
-    /// and how many frames the zone chosen reads against their own.
-    #[test]
-    fn the_sheet_opens_on_the_first_camera_zone_and_warns_of_others() {
-        let app = window(1);
-        let (state, _worker) = state_for(&app, folder(1));
-        app.set_geotag_zones(ModelRc::new(VecModel::from(zone_names())));
-        app.set_geotag_within_index(WITHINS.iter().position(|&s| s == WITHIN).unwrap() as i32);
-        app.set_geotag_correction("+0:00:00".into());
-        let said = |name: &str, zone| Chosen {
-            zone,
-            ..chosen(name, Some("2026-11-21 11:30:00"), false)
-        };
-        let frames = vec![
-            said("a.tif", None),
-            said("b.tif", Some(60)),
-            said("c.tif", Some(120)),
-        ];
-        assert_eq!(first_zone(&frames), fixed(60));
-        // A zone the list does not offer: each frame's own.
-        assert_eq!(first_zone(&[said("d.tif", Some(17))]), AS_RECORDED);
-        state.borrow_mut().sheets.position.geotag = Some(Asked::new(frames, Some(walk())));
-        app.set_geotag_zone_index(fixed(60));
-        show(&mut state.borrow_mut(), &app);
-        assert_eq!(
-            app.get_geotag_warning(),
-            "The frames' cameras said more than one zone: UTC+01:00, UTC+02:00. The sheet \
-             opens on the first; \"As the camera recorded it\" reads each frame in its own.\n\
-             1 frame says its camera's clock was at UTC+02:00, not the zone chosen."
-        );
-        // Each frame in its own: only the one that says none is told of.
-        app.set_geotag_zone_index(AS_RECORDED);
-        show(&mut state.borrow_mut(), &app);
-        assert_eq!(
-            app.get_geotag_warning(),
-            "1 frame says no zone and is read at this computer's."
-        );
-    }
-
     /// A click on a line Geotag writes leaves its frame out, and a click
     /// on it again puts it back; a line it leaves as it is anyway takes
     /// no click. A frame left out stays out as the fields change, Replace
@@ -1442,25 +1229,6 @@ mod tests {
         assert_eq!(lines(&app), [(true, false), (true, false), (false, false)]);
         assert_eq!(app.get_geotag_count(), 2);
         assert!(!app.get_geotag_summary().contains("left out"));
-    }
-
-    /// A frame's line says the zone its camera's clock was in, where the
-    /// camera said one.
-    #[test]
-    fn a_frame_s_time_says_its_camera_s_zone() {
-        assert_eq!(
-            time_words("2026-11-21 13:45:46", Some(60)),
-            "2026-11-21 13:45:46 +01:00"
-        );
-        assert_eq!(
-            time_words("2026-11-21 13:45:46", Some(-210)),
-            "2026-11-21 13:45:46 -03:30"
-        );
-        assert_eq!(
-            time_words("2026-11-21 13:45:46", None),
-            "2026-11-21 13:45:46"
-        );
-        assert_eq!(time_words("", Some(60)), "");
     }
 
     /// After a geotag the status line says how many frames were placed,
@@ -1542,8 +1310,7 @@ mod tests {
         assert_eq!(gap_words(150_000), "3 min from a point");
         assert_eq!(within_words(300), "5 min");
         assert_eq!(within_words(3600), "1 hour");
-        assert_eq!(zone_names()[0], "As the camera recorded it");
-        assert_eq!(zone_names()[1], "This computer's");
+        assert_eq!(zone_names()[0], "This computer's");
         assert_eq!(zone_names()[fixed(0) as usize], "UTC");
         assert_eq!(zone_names().len(), zones().len() + FIXED_FROM);
     }

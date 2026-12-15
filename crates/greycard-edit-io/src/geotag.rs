@@ -173,73 +173,9 @@ pub struct Frame {
     /// Its capture time as [`utc_of`] takes it; none when the frame
     /// has none.
     pub taken: Option<i64>,
-    /// The zone its camera's clock said it was in, in minutes east of
-    /// UTC (`OffsetTimeOriginal`); none when the file says none.
-    pub zone: Option<i32>,
     /// Whether it has a position already: one set here, its XMP's,
     /// or its camera's.
     pub has_position: bool,
-}
-
-/// The zone a geotag reads the frames' clocks in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Zone {
-    /// Each frame's own ([`Frame::zone`]), and the fallback's for a
-    /// frame that says none.
-    Camera,
-    /// The fallback's for every frame, whatever it says.
-    Chosen,
-}
-
-/// The zone, in seconds east of UTC, frame `frame`'s clock is read in
-/// at the wall time `local`: its own under [`Zone::Camera`] when it
-/// says one, else `fallback`'s at that wall time.
-pub fn zone_at(zone: Zone, frame: &Frame, local: i64, fallback: impl Fn(i64) -> i64) -> i64 {
-    match (zone, frame.zone) {
-        (Zone::Camera, Some(minutes)) => i64::from(minutes) * 60,
-        _ => fallback(local),
-    }
-}
-
-/// Where the zone chosen and the frames' own disagree: how many timed
-/// frames say another zone than `fallback` gives at their wall time,
-/// and the zone most of those say (the earliest-listed on a tie).
-/// None when every frame that says a zone agrees.
-pub fn disagreeing(
-    frames: &[Frame],
-    correction: i64,
-    fallback: impl Fn(i64) -> i64,
-) -> Option<(usize, i32)> {
-    let mut said: Vec<(i32, usize)> = Vec::new();
-    for f in frames {
-        let (Some(taken), Some(own)) = (f.taken, f.zone) else {
-            continue;
-        };
-        if fallback(taken.saturating_add(correction)) == i64::from(own) * 60 {
-            continue;
-        }
-        match said.iter_mut().find(|(z, _)| *z == own) {
-            Some((_, n)) => *n += 1,
-            None => said.push((own, 1)),
-        }
-    }
-    let total = said.iter().map(|(_, n)| n).sum();
-    let most = said.iter().rev().max_by_key(|(_, n)| *n).map(|(z, _)| *z)?;
-    Some((total, most))
-}
-
-/// The zones the frames' cameras said, each once, in the order the
-/// frames first say them.
-pub fn zones_said(frames: &[Frame]) -> Vec<i32> {
-    frames
-        .iter()
-        .filter_map(|f| f.zone)
-        .fold(Vec::new(), |mut said, z| {
-            if !said.contains(&z) {
-                said.push(z);
-            }
-            said
-        })
 }
 
 /// What the sheet asks for.
@@ -283,30 +219,22 @@ pub fn leave_out(plan: &mut [Outcome], out: impl IntoIterator<Item = usize>) {
 }
 
 /// When each of `frames` was taken, in milliseconds since the epoch in
-/// UTC ([`utc_of`]), with the camera's zone said by `zone` for the frame
-/// at its wall time ([`zone_at`]); none for a frame with no capture
-/// time.
-pub fn moments(
-    frames: &[Frame],
-    correction: i64,
-    zone: impl Fn(&Frame, i64) -> i64,
-) -> Vec<Option<i64>> {
+/// UTC ([`utc_of`]), with the camera's zone at a wall time said by
+/// `zone`; none for a frame with no capture time.
+pub fn moments(frames: &[Frame], correction: i64, zone: impl Fn(i64) -> i64) -> Vec<Option<i64>> {
     frames
         .iter()
-        .map(|f| {
-            f.taken
-                .map(|taken| utc_of(taken, correction, |local| zone(f, local)))
-        })
+        .map(|f| f.taken.map(|taken| utc_of(taken, correction, &zone)))
         .collect()
 }
 
 /// What a geotag would do to each of `frames`, in order, with the
-/// camera's zone said by `zone` for the frame at its wall time, as
-/// [`moments`] takes it.
+/// camera's zone at a wall time said by `zone`, as [`moments`] takes
+/// it.
 pub fn plan(
     frames: &[Frame],
     track: &Track,
-    zone: impl Fn(&Frame, i64) -> i64,
+    zone: impl Fn(i64) -> i64,
     settings: &Settings,
 ) -> Vec<Outcome> {
     let within = settings.within.saturating_mul(1000);
@@ -521,128 +449,6 @@ mod tests {
         assert!(WITHINS.windows(2).all(|w| w[0] < w[1]));
     }
 
-    /// Under the camera's zone each frame is read in what its clock
-    /// said, one that says none in the fallback's; under a zone chosen
-    /// every frame is read in that.
-    #[test]
-    fn the_camera_s_own_zone_reads_each_frame_and_the_fallback_the_rest() {
-        let said = Frame {
-            taken: Some(0),
-            zone: Some(60),
-            has_position: false,
-        };
-        let silent = Frame { zone: None, ..said };
-        let computer = |_| -18_000;
-        assert_eq!(zone_at(Zone::Camera, &said, 0, computer), 3600);
-        assert_eq!(zone_at(Zone::Camera, &silent, 0, computer), -18_000);
-        assert_eq!(zone_at(Zone::Chosen, &said, 0, computer), -18_000);
-        // A camera on summer time in November: 13:45 at +01:00 is 12:45
-        // UTC, on a track from 12:00 to 13:00 UTC, a point every five
-        // minutes.
-        let track = Track::new([(0..=12)
-            .map(|i| at(12 * 3600 + i * 300, 51.0, i as f64 / 12.0, None))
-            .collect::<Vec<_>>()]);
-        let frames = [Frame {
-            taken: Some(13 * 3600 + 45 * 60),
-            ..said
-        }];
-        let settings = Settings {
-            correction: 0,
-            within: 600,
-            replace: false,
-        };
-        let utc = |_| 0;
-        let by_camera = plan(
-            &frames,
-            &track,
-            |f, l| zone_at(Zone::Camera, f, l, utc),
-            &settings,
-        );
-        assert!(matches!(by_camera[0], Outcome::Placed { .. }));
-        let by_utc = plan(
-            &frames,
-            &track,
-            |f, l| zone_at(Zone::Chosen, f, l, utc),
-            &settings,
-        );
-        assert_eq!(by_utc[0], Outcome::Outside);
-    }
-
-    /// The frames that say another zone than the one chosen are counted,
-    /// with the zone most say; none when all agree or none says one.
-    #[test]
-    fn the_frames_that_say_another_zone_are_counted() {
-        let frame = |taken: Option<i64>, zone: Option<i32>| Frame {
-            taken,
-            zone,
-            has_position: false,
-        };
-        let frames = [
-            frame(Some(0), Some(60)),
-            frame(Some(0), Some(60)),
-            frame(Some(0), Some(0)),
-            frame(Some(0), Some(-300)),
-            frame(Some(0), None),
-            frame(None, Some(120)),
-        ];
-        assert_eq!(disagreeing(&frames, 0, |_| 0), Some((3, 60)));
-        assert_eq!(disagreeing(&frames, 0, |_| 3600), Some((2, 0)));
-        assert_eq!(disagreeing(&frames[2..3], 0, |_| 0), None);
-        assert_eq!(disagreeing(&frames[4..], 0, |_| 0), None);
-        // The fallback is asked at the corrected wall time.
-        let summer = |local: i64| if local >= 100 { 3600 } else { 0 };
-        assert_eq!(disagreeing(&frames[..2], 100, summer), None);
-        // A tie goes to the zone listed first.
-        assert_eq!(
-            disagreeing(
-                &[frame(Some(0), Some(-300)), frame(Some(0), Some(60))],
-                0,
-                |_| 0
-            ),
-            Some((2, -300))
-        );
-    }
-
-    /// The zones the cameras said, each once, first said first.
-    #[test]
-    fn the_zones_said_are_listed_once_in_order() {
-        let frame = |zone| Frame {
-            taken: Some(0),
-            zone,
-            has_position: false,
-        };
-        let frames = [
-            frame(None),
-            frame(Some(60)),
-            frame(Some(0)),
-            frame(Some(60)),
-        ];
-        assert_eq!(zones_said(&frames), [60, 0]);
-        assert!(zones_said(&frames[..1]).is_empty());
-    }
-
-    /// The moments are the plan's: each frame's clock corrected, its
-    /// zone taken off.
-    #[test]
-    fn the_moments_are_each_frame_s_utc() {
-        let frames = [
-            Frame {
-                taken: Some(14 * 3600),
-                zone: Some(60),
-                has_position: false,
-            },
-            Frame {
-                taken: None,
-                zone: None,
-                has_position: false,
-            },
-        ];
-        assert_eq!(
-            moments(&frames, 120, |f, l| zone_at(Zone::Camera, f, l, |_| 0)),
-            [Some((13 * 3600 + 120) * S), None]
-        );
-    }
-
     #[test]
     fn a_track_s_span_is_said_in_utc_its_day_once_when_it_keeps_to_one() {
         let ms = |date: &str| greycard_core::exif::seconds_of(date).unwrap() * S;
@@ -678,11 +484,10 @@ mod tests {
         let track = walk();
         let frame = |taken: Option<i64>, has_position| Frame {
             taken,
-            zone: None,
             has_position,
         };
         // Wall clock an hour ahead of UTC.
-        let zone = |_: &Frame, _| 3600;
+        let zone = |_: i64| 3600;
         let frames = [
             frame(Some(3600 + 50), false),
             frame(Some(3600 + 100), true),

@@ -240,14 +240,6 @@ pub fn camera_time_of(path: &Path) -> Option<String> {
     crate::normalize_taken(probe_of(path)?.taken.as_deref()?)
 }
 
-/// The zone the camera's clock at `path` said it was in, minutes east
-/// of UTC (`Probe::zone`), read from the file itself as
-/// [`camera_time_of`] reads its time: for a frame the index has no row
-/// for.
-pub fn camera_zone_of(path: &Path) -> Option<i32> {
-    probe_of(path)?.zone
-}
-
 /// The file at `path`'s probe, a picture's or a raw's, read from its
 /// head: what a caller with no row for it goes by. Slow on a share.
 pub fn probe_of(path: &Path) -> Option<greycard_core::decode::Probe> {
@@ -262,24 +254,6 @@ pub fn probe_of(path: &Path) -> Option<greycard_core::decode::Probe> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// A file's zone read from the file itself, none where it says none.
-    #[test]
-    fn a_file_s_zone_is_read_from_its_head() {
-        let dir = std::env::temp_dir().join(format!("gc-zone-of-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let (zoned, plain) = (dir.join("zoned.tif"), dir.join("plain.tif"));
-        crate::fixture::write_frame_in(&zoned, &crate::fixture::R5, 1, "-04:00");
-        crate::fixture::write_frame(&plain, &crate::fixture::R5, 2);
-        assert_eq!(camera_zone_of(&zoned), Some(-240));
-        assert_eq!(camera_zone_of(&plain), None);
-        assert_eq!(camera_zone_of(&dir.join("gone.tif")), None);
-        assert_eq!(
-            camera_time_of(&zoned).as_deref(),
-            Some("2024-08-24 15:32:39")
-        );
-        greycard_core::testing::remove_dir_retry(&dir);
-    }
 
     /// The ISO's seed an export took for a raw's line never opened goes
     /// to that line alone: not to a version at the same default (which

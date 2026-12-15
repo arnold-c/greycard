@@ -79,15 +79,9 @@ frames it covers, right-click one, and choose **Geotag from GPX...**.
 **Choose files...** picks one track or several; the line beside it
 says when the track starts and ends, in UTC.
 
-**Camera time zone** is the zone the camera's clock was on. The sheet
-starts on the zone the first frame's camera recorded: most cameras
-since 2016 write it, and it is right even when the camera was left on
-summer time. If the frames' cameras recorded more than one, a red line
-names them; **As the camera recorded it** then takes each frame's own.
-A frame that says none is read at **This computer's**, taken at each
-frame's own date. Or choose a zone; a red line says when the frames'
-cameras said another. Each frame's line shows its time and the zone
-its camera said.
+**Camera time zone** is the zone the camera's clock was on: **This
+computer's**, taken at each frame's own date, or a zone chosen. A
+camera left on summer time is on summer time's zone.
 
 **Clock correction** is for a clock that was off, in the form **Shift
 capture time** takes. **Match within** is how near in time a point must be
