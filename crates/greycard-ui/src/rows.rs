@@ -669,6 +669,8 @@ pub(crate) enum Request {
     /// A caption, or a part of the location.
     Words,
     TimeShift,
+    /// A position pasted, cleared, or geotagged.
+    Position,
     Turn,
     Export,
     /// A raw handed to the app by its name, with no export.
@@ -694,6 +696,7 @@ impl Request {
             Request::Title => "title".into(),
             Request::Words => "caption or location".into(),
             Request::TimeShift => "time shift".into(),
+            Request::Position => "position".into(),
             Request::Turn => "turn".into(),
             Request::Export => "export".into(),
             Request::Send(app) => format!("raw hand-over to {app}"),
@@ -719,6 +722,7 @@ impl Request {
             Request::Title => tr!("the title"),
             Request::Words => tr!("the metadata"),
             Request::TimeShift => tr!("the time shift"),
+            Request::Position => tr!("the position"),
             Request::Turn => tr!("the turn"),
             Request::Export => tr!("the export"),
             Request::Send(_) => self.counted(1),
@@ -744,6 +748,7 @@ impl Request {
             Request::Title => tr!("{n} title" | "{n} titles" % n),
             Request::Words => tr!("{n} metadata change" | "{n} metadata changes" % n),
             Request::TimeShift => tr!("{n} time shift" | "{n} time shifts" % n),
+            Request::Position => tr!("{n} position" | "{n} positions" % n),
             Request::Turn => tr!("{n} turn" | "{n} turns" % n),
             Request::Export => tr!("{n} export" | "{n} exports" % n),
             Request::Send(app) => {
@@ -788,6 +793,10 @@ impl Request {
             }
             Request::TimeShift => tr!("the time shift was not applied to it"
                 | "the time shift was not applied to them" % n),
+            Request::Position => {
+                tr!("the position was not applied to it"
+                    | "the position was not applied to them" % n)
+            }
             Request::Turn => {
                 tr!("the turn was not applied to it" | "the turn was not applied to them" % n)
             }
@@ -917,6 +926,7 @@ impl Loads {
                     | Request::Title
                     | Request::Words
                     | Request::TimeShift
+                    | Request::Position
                     | Request::Undo
                     | Request::Redo
             )
@@ -3292,6 +3302,7 @@ mod camera_frames {
             start: None,
             camera_stars: None,
             camera_words: None,
+            gps: None,
             gcd: false,
         }
     }

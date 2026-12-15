@@ -161,6 +161,14 @@ pub const FILE_LEVELS: &[FileLevel] = &[
                     .any(|set| !set.is_unset())
         },
     },
+    // 2026-12-14: where the frame was taken (`Meta::position`), a
+    // place or withheld, and the time it was set at. A build at 20
+    // reads the meta without it and would drop it on its next save.
+    FileLevel {
+        level: 21,
+        name: "meta position",
+        holds: |s| s.meta.position.is_some() || !s.meta_at.position.is_unset(),
+    },
 ];
 
 /// The highest level this build reads and writes under: the last of
@@ -392,6 +400,21 @@ mod tests {
         edit.geometry.stretch = 0.0;
         assert_eq!(write_floor([&edit]), 16);
         assert!(!(LEVELS[4].holds)(&edit) && (LEVELS[5].holds)(&edit));
+    }
+
+    /// A position in the meta, a place or withheld, holds file level 21,
+    /// and a position's time alone (one set and cleared) too; no state
+    /// holds it, and a meta without one holds nothing.
+    #[test]
+    fn a_position_holds_file_level_21() {
+        let mut s = Sidecar::default();
+        assert_eq!(file_floor(&s), VERSION);
+        s.meta.position = Some(crate::meta::Place::Withheld);
+        assert_eq!(file_floor(&s), 21);
+        s.meta.position = crate::meta::Position::new(1.0, 2.0, None).map(crate::meta::Place::At);
+        assert_eq!(file_floor(&s), 21);
+        assert_eq!(write_floor([&Edit::default()]), VERSION);
+        assert_eq!(KNOWN, 21);
     }
 
     /// An edit whose crop may pass the picture's edge holds level 18,

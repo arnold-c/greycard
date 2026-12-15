@@ -451,6 +451,28 @@ fn a_depth_shape_raises_the_write_floor_while_a_state_holds_it() {
     assert_eq!(floors_of(&s)["write"], VERSION);
 }
 
+/// A file whose meta holds a position is written with file level 21's
+/// write floor, whatever its states hold, and at the higher of the
+/// two; the position read back, the file is ours to write; with the
+/// position cleared, the floor is the states' again.
+#[test]
+fn a_position_raises_the_write_floor_while_the_meta_holds_it() {
+    let mut s = Sidecar::default();
+    s.meta.position =
+        crate::meta::Position::new(50.8, -0.85, Some(3.0)).map(crate::meta::Place::At);
+    assert_eq!(
+        floors_of(&s),
+        serde_json::json!({"read": VERSION, "write": 21})
+    );
+    s.record(with_depth(0.5));
+    assert_eq!(floors_of(&s)["write"], 21);
+    let back = read(&s.to_json()).unwrap();
+    assert!(!back.read_only());
+    assert_eq!(back.meta.position, s.meta.position);
+    s.meta.position = None;
+    assert_eq!(floors_of(&s)["write"], 12);
+}
+
 /// An older build, at schema 10, reads such a file and never writes
 /// it: its write floor is past that build's schema (the rule this
 /// build kept until the levels, `floors.write > VERSION`), so the

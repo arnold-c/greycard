@@ -1932,6 +1932,25 @@ msgid "Shift capture time..."
 msgstr "調整拍攝時間..."
 
 #: crates/greycard-slint/ui/panel/frame-menu.slint
+msgid "Geotag from GPX..."
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/frame-menu.slint
+#, fuzzy
+msgid "Copy position"
+msgstr "拷貝設定"
+
+#: crates/greycard-slint/ui/panel/frame-menu.slint
+#, fuzzy
+msgid "Paste position"
+msgstr "位置"
+
+#: crates/greycard-slint/ui/panel/frame-menu.slint
+#, fuzzy
+msgid "Clear position"
+msgstr "清除偏移"
+
+#: crates/greycard-slint/ui/panel/frame-menu.slint
 msgid "Turn left"
 msgstr "向左轉"
 
@@ -1997,6 +2016,84 @@ msgstr "{}到 {}..."
 #: crates/greycard-slint/ui/panel/frame-menu.slint
 msgid "All archives..."
 msgstr "所有封存..."
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+msgid "Track"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+#, fuzzy
+msgid "Choose files..."
+msgstr "選擇..."
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+#, fuzzy
+msgid "Camera time zone"
+msgstr "相機描述檔"
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+#, fuzzy
+msgid "Clock correction"
+msgstr "收藏集"
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+msgid "Correct from a photo of a clock"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+msgid "The frame of a clock"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+#, fuzzy
+msgid "The time the clock shows"
+msgstr "重新命名風格 {shown}"
+
+#. Sync sheet: set every frame to this value, or shift each by it
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+msgid "Set"
+msgstr "設為"
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+msgid ""
+"Choose the frame you took of a clock (a phone, the GPS logger's screen) and "
+"type the time it shows. Set puts the difference from the camera's clock in "
+"Clock correction."
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+msgid "Match within"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+#, fuzzy
+msgid "Replace existing positions"
+msgstr "取代現有風格"
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+#, fuzzy
+msgid "No track points in this part"
+msgstr "此影像中找不到天空"
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+msgid "The part of the track drawn"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+#, fuzzy
+msgid "Show the whole track"
+msgstr "顯示篩選列"
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+#, fuzzy
+msgid "Zoom to the frames"
+msgstr "移到垃圾桶"
+
+#: crates/greycard-slint/ui/panel/geotag-sheet.slint
+#, fuzzy
+msgid "Geotag {n} frame"
+msgid_plural "Geotag {n} frames"
+msgstr[0] "堆疊 {n} 張相片"
 
 #: crates/greycard-slint/ui/panel/grid.slint
 msgid "{} and {n} other"
@@ -3479,11 +3576,6 @@ msgstr "底片列捲軸"
 
 #. Sync sheet: set every frame to this value, or shift each by it
 #: crates/greycard-slint/ui/panel/sync-sheet.slint
-msgid "Set"
-msgstr "設為"
-
-#. Sync sheet: set every frame to this value, or shift each by it
-#: crates/greycard-slint/ui/panel/sync-sheet.slint
 msgid "Shift"
 msgstr "偏移"
 
@@ -4590,6 +4682,21 @@ msgstr "在格點中，在堆疊內上移或下移相片"
 #: crates/greycard-ui/src/keys.rs
 msgid "New version of the frame"
 msgstr "為相片新增版本"
+
+#: crates/greycard-ui/src/keys.rs
+#, fuzzy
+msgid "Copy the position of the frame on screen"
+msgstr "完成目前相片後停止匯出..."
+
+#: crates/greycard-ui/src/keys.rs
+#, fuzzy
+msgid "Paste the position onto the selected frames"
+msgstr "將設定貼至所選相片"
+
+#: crates/greycard-ui/src/keys.rs
+#, fuzzy
+msgid "Geotag the selected frames from a GPX track"
+msgstr "刪除所選相片（需確認）"
 
 #: crates/greycard-ui/src/keys.rs
 msgid "Delete the selected frames, after a confirmation"
@@ -7257,6 +7364,189 @@ msgstr "已將篩選條件儲存為 {name}"
 msgid "deleted the saved filter {name}"
 msgstr "已刪除版本 {name}"
 
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "{n} m"
+msgstr "{n} 張相片"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "{n} km"
+msgstr "{n} 張相片"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "As the camera recorded it"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "This computer's"
+msgstr "本相機"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "1 hour"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "{n} min"
+msgstr "{n} 個區段"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "{n} s from a point"
+msgstr "{n} 張相片將放入其中"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "{n} min from a point"
+msgstr "{n} 張相片將放入其中"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "Geotag {} from GPX"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "Geotag {n} frame from GPX"
+msgid_plural "Geotag {n} frames from GPX"
+msgstr[0] "從 {} 移出 {n} 張相片"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "{n} frame says no zone and is read at this computer's."
+msgid_plural "{n} frames say no zone and are read at this computer's."
+msgstr[0] ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid ""
+"The frames' cameras said more than one zone: {zones}. The sheet opens on the "
+"first; \"As the camera recorded it\" reads each frame in its own."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "{n} frame says its camera's clock was at {zone}, not the zone chosen."
+msgid_plural ""
+"{n} frames say their camera's clock was at {zone}, not the zone chosen."
+msgstr[0] ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "Choose a GPX track to match the frames to."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#: crates/greycard-ui/src/panel/time_shift.rs
+msgid "Type the difference as +1:00:00 or -0:05:00, or as 1h, 5m, -30s"
+msgstr "依 +1:00:00 或 -0:05:00 的格式輸入差值，或輸入 1h、5m、-30s"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid ""
+"{n} of {m} frames match. {k} are outside the track and stay as they are."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid ""
+"{matched}\n"
+"{n} of the matches already have a position and keep it."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid ""
+"{matched}\n"
+"{n} of the matches already have a position, which will be replaced."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "{n} match left out by hand stays as it is."
+msgid_plural "{n} matches left out by hand stay as they are."
+msgstr[0] ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "{n} replaced position moves more than {d}; its line is marked !"
+msgid_plural ""
+"{n} replaced positions move more than {d}; their lines are marked !"
+msgstr[0] ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "{gap}; moves its position {d}"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "{gap}; replaces its position"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "has a position {d} from the track's"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "has a position"
+msgstr "位置"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "left out; click to put back"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "no point within {t}"
+msgstr "{} 中沒有相片"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "no capture time"
+msgstr "拍攝時間"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "{name} has no capture time to set the clock by"
+msgstr "{name}：拍攝時間已調整"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "Type the time the clock shows, as 14:05:20"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "Clock correction set to {field}"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "Choose GPX tracks"
+msgstr ""
+
+#. The file chooser's filter name for GPX files
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "GPX tracks"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "{name} would not read: {e}"
+msgstr "無法建立 {}（{e}）"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+msgid "{names}, {n} point, {span}"
+msgid_plural "{names}, {n} points, {span}"
+msgstr[0] ""
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "Geotagged {n} frame"
+msgid_plural "Geotagged {n} frames"
+msgstr[0] "已匯入 {n} 張相片"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "Replaced the position on {n} frame"
+msgid_plural "Replaced the position on {n} frames"
+msgstr[0] "已將 {what}貼至 {n} 張相片"
+
+#: crates/greycard-ui/src/panel/geotag.rs
+#, fuzzy
+msgid "Kept the image's position on {n} frame"
+msgid_plural "Kept the image's position on {n} frames"
+msgstr[0] "調整 {n} 張相片的拍攝時間"
+
 #. History: the raw handed to another app by Edit in
 #: crates/greycard-ui/src/panel/history.rs
 #, fuzzy
@@ -8391,6 +8681,32 @@ msgid "looking for this person: {looked} of {n} picture looked at"
 msgid_plural "looking for this person: {looked} of {n} pictures looked at"
 msgstr[0] "正在尋找此人物：已檢視 {n} 張相片中的 {looked} 張"
 
+#: crates/greycard-ui/src/panel/position.rs
+#, fuzzy
+msgid "Position of {name} copied"
+msgstr "開啟 {name} 的操作"
+
+#: crates/greycard-ui/src/panel/position.rs
+#, fuzzy
+msgid "Position copied"
+msgstr "位置"
+
+#: crates/greycard-ui/src/panel/position.rs
+#, fuzzy
+msgid "{name} has no position to copy"
+msgstr "{name} 沒有可比較的版本"
+
+#: crates/greycard-ui/src/panel/position.rs
+#, fuzzy
+msgid "No position to copy"
+msgstr "沒有要拷貝的內容。"
+
+#: crates/greycard-ui/src/panel/position.rs
+#, fuzzy
+msgid "Position of {name} pasted on {n} frame"
+msgid_plural "Position of {name} pasted on {n} frames"
+msgstr[0] "{name} 已套用到 {n} 張相片"
+
 #. Fills {place} in 'Moved N sidecars {place}'
 #: crates/greycard-ui/src/panel/prefs.rs
 msgid "beside their raws"
@@ -9001,10 +9317,6 @@ msgid "{}: taken {camera} by its camera's clock, {} now (shifted {}){others}"
 msgstr "{}：依其相機的時鐘拍攝於 {camera}，現為 {}（偏移 {}）{others}"
 
 #: crates/greycard-ui/src/panel/time_shift.rs
-msgid "Type the difference as +1:00:00 or -0:05:00, or as 1h, 5m, -30s"
-msgstr "依 +1:00:00 或 -0:05:00 的格式輸入差值，或輸入 1h、5m、-30s"
-
-#: crates/greycard-ui/src/panel/time_shift.rs
 msgid "{} has no capture time to set from: shift it by a difference instead"
 msgstr "{} 沒有可作為依據的拍攝時間：請改為依差值偏移"
 
@@ -9552,6 +9864,11 @@ msgid "the time shift"
 msgstr "時間調整"
 
 #: crates/greycard-ui/src/rows.rs
+#, fuzzy
+msgid "the position"
+msgstr "位置"
+
+#: crates/greycard-ui/src/rows.rs
 msgid "the turn"
 msgstr "轉向"
 
@@ -9621,6 +9938,12 @@ msgstr[0] ""
 msgid "{n} time shift"
 msgid_plural "{n} time shifts"
 msgstr[0] "{n} 次時間調整"
+
+#: crates/greycard-ui/src/rows.rs
+#, fuzzy
+msgid "{n} position"
+msgid_plural "{n} positions"
+msgstr[0] "{n} 個區段"
 
 #: crates/greycard-ui/src/rows.rs
 msgid "{n} turn"
@@ -9709,6 +10032,12 @@ msgstr[0] "未套用重做"
 msgid "the time shift was not applied to it"
 msgid_plural "the time shift was not applied to them"
 msgstr[0] "未套用時間調整"
+
+#: crates/greycard-ui/src/rows.rs
+#, fuzzy
+msgid "the position was not applied to it"
+msgid_plural "the position was not applied to them"
+msgstr[0] "未套用貼上"
 
 #: crates/greycard-ui/src/rows.rs
 msgid "the turn was not applied to it"
@@ -9963,6 +10292,17 @@ msgstr "拍攝時間 {}"
 #: crates/greycard-ui/src/tags.rs
 msgid "Capture time as the camera set it"
 msgstr "相機設定的拍攝時間"
+
+#. The undo list's name for a position pasted or geotagged
+#: crates/greycard-ui/src/tags.rs
+#, fuzzy
+msgid "Position set"
+msgstr "位置"
+
+#: crates/greycard-ui/src/tags.rs
+#, fuzzy
+msgid "No position"
+msgstr "無變更"
 
 #: crates/greycard-ui/src/tags.rs
 msgid "No title"

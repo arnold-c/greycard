@@ -76,6 +76,7 @@ const LEAST: [(&str, [usize; 3]); 38] = [
     ("the collection sheet", [79, 25, 12]),
     ("the delete sheet", [79, 25, 12]),
     ("the export sheet", [84, 26, 22]),
+    ("the geotag sheet", [79, 25, 12]),
     ("the grid", [61, 25, 11]),
     ("the import sheet", [82, 26, 13]),
     ("the keys sheet", [78, 25, 12]),
@@ -449,7 +450,7 @@ fn walk() -> Vec<(String, Survey)> {
     app.set_export_border(true);
     settle(&app);
     type Sheet = (&'static str, fn(&App, bool));
-    let sheets: [Sheet; 22] = [
+    let sheets: [Sheet; 23] = [
         ("the sync sheet", App::set_sync_open),
         ("the collection sheet", App::set_collection_sheet_open),
         ("the archive sheet", App::set_archive_open),
@@ -463,6 +464,7 @@ fn walk() -> Vec<(String, Survey)> {
         ("the look remove sheet", App::set_look_remove_open),
         ("the look rename sheet", App::set_look_rename_open),
         ("the time shift sheet", App::set_time_shift_open),
+        ("the geotag sheet", App::set_geotag_open),
         ("the overwrite sheet", App::set_overwrite_open),
         ("the match sheet", App::set_match_open),
         ("the model sheet", App::set_fetch_open),
