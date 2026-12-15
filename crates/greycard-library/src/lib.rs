@@ -813,7 +813,7 @@ const META_COLUMNS: &str = "files.id, files.hash, files.mtime, files.rating, fil
     files.taken_at, CASE WHEN files.edited <> 0 THEN files.sidecar_mtime END, files.shift, \
     files.focus, CASE WHEN files.style_read <> 0 THEN COALESCE(files.camera_frame, '') END, \
     files.lift, files.camera_stars, files.own_render, files.camera_words, files.gps_lat, \
-    files.gps_lon, files.gps_alt";
+    files.gps_lon, files.gps_alt, files.sidecar IS NOT NULL";
 
 /// Whether the learned denoiser's `blend` is what nobody has touched:
 /// the default, or what the first open or export of a raw seeds from
@@ -1355,6 +1355,11 @@ pub struct RowMeta {
     /// the file's head ([`Exif::gps`]): not a position set here, which
     /// is the meta's.
     pub gps: Option<Position>,
+    /// The last pass found a `.gcd` for the frame (the `sidecar`
+    /// column): marks alone written to it are the frame's, which a
+    /// sidecar out of reach must not lose. A pass that cannot look at
+    /// the `.gcd` leaves it as it was (`index::sidecar_of`).
+    pub gcd: bool,
 }
 
 /// One version of a file as the index mirrors it from the sidecar: what
@@ -3502,6 +3507,7 @@ fn row_meta(row: &rusqlite::Row<'_>, from: usize) -> rusqlite::Result<RowMeta> {
             row.get(from + 24)?,
             row.get(from + 25)?,
         ),
+        gcd: row.get::<_, i64>(from + 23)? != 0,
     })
 }
 

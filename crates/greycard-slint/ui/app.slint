@@ -23,9 +23,10 @@ import { PresetsSection, PresetWords } from "panel/presets.slint";
 export { PresetWords }
 import { WhiteBalanceSection, ColorSection, MixerSection, BlackWhiteSection, GradingSection, TintSection } from "panel/color.slint";
 import { CurvesSection } from "panel/curve.slint";
-import { LightSection, NoiseSection, DetailSection, OutputSharpenSection, SharpenSection, VignetteSection, GrainSection, BloomSection, HalationSection, DiffusionSection, LensBlurSection, DemosaicSection } from "panel/edit.slint";
+import { LightSection, NoiseSection, DetailSection, OutputSharpenSection, SharpenSection, VignetteSection, GrainSection, BloomSection, HalationSection, DiffusionSection, LensBlurSection, FilmSection, DemosaicSection } from "panel/edit.slint";
 export { DetailWords, NoiseWords } from "panel/edit.slint";
 export { FilterPresetState, FilterState } from "stores/filters.slint";
+import { MenuOption } from "kit/dropdown.slint";
 export { MenuOption } from "kit/dropdown.slint";
 export { MenuState } from "kit/menu.slint";
 import { MenuState } from "kit/menu.slint";
@@ -1615,6 +1616,7 @@ export component App inherits Window {
             root.collapsed-halation = true;
             root.collapsed-diffusion = true;
             root.collapsed-lens-blur = true;
+            root.collapsed-film = true;
             root.collapsed-proof = true;
             root.collapsed-monitor = true;
             root.collapsed-demosaic = true;
@@ -1731,6 +1733,23 @@ export component App inherits Window {
     in-out property <bool> halation-enabled: true;
     in-out property <bool> diffusion-enabled: true;
     in-out property <bool> lens-blur-enabled: false;
+    // The film simulation (`greycard_edit::Film`): its section shows only
+    // where the film data is on this machine; `film-acting` while it
+    // prints the picture, which takes the display curve's and the look's
+    // place, so those rest.
+    in property <bool> film-available: false;
+    in property <bool> film-known: true;
+    in-out property <bool> film-enabled: false;
+    property <bool> film-acting: root.film-available && root.film-enabled && root.film-known;
+    in-out property <string> film-negative;
+    in-out property <string> film-paper;
+    in property <string> film-negative-name;
+    in property <string> film-paper-name;
+    in property <[MenuOption]> film-negatives;
+    in property <[MenuOption]> film-papers;
+    in-out property <float> film-exposure: 0;
+    in-out property <bool> film-halation: true;
+    in-out property <bool> film-grain: true;
     in-out property <bool> output-sharpen-enabled: true;
     in-out property <bool> retouch-enabled: true;
     // Which sections are folded away; kept between runs.
@@ -1756,6 +1775,7 @@ export component App inherits Window {
     in-out property <bool> collapsed-halation: false;
     in-out property <bool> collapsed-diffusion: false;
     in-out property <bool> collapsed-lens-blur: false;
+    in-out property <bool> collapsed-film: false;
     in-out property <bool> collapsed-proof: false;
     in-out property <bool> collapsed-monitor: false;
     in-out property <bool> collapsed-crop: false;
@@ -2301,6 +2321,11 @@ export component App inherits Window {
     callback crop-draw-pressed(length, length);
     callback crop-draw-dragged(length, length);
     callback crop-draw-released();
+    /// A drag outside the crop turning the picture
+    /// (`Viewport.crop-turn-pressed`).
+    callback crop-turn-pressed(length, length);
+    callback crop-turn-dragged(length, length, bool);
+    callback crop-turn-released();
     callback geometry-changed();
     /// A change of the geometry over (`CropSection::geometry-settled`).
     callback geometry-settled();
@@ -3267,6 +3292,7 @@ export component App inherits Window {
     in property <string> import-note: "";
     in property <[Fact]> import-facts;
     in property <string> import-preview: "";
+    in property <string> import-preview-note: "";
     in property <Renamed> import-renamed;
     /// A word on the folders: the backup on the destination's drive.
     in property <string> import-folders-note: "";
@@ -4928,6 +4954,9 @@ export component App inherits Window {
                 crop-draw-pressed(a, b) => { root.hold-crop(); root.crop-draw-pressed(a, b); }
                 crop-draw-dragged(a, b) => { root.crop-draw-dragged(a, b); }
                 crop-draw-released => { root.crop-held = false; root.crop-draw-released(); root.aspect-settle(); }
+                crop-turn-pressed(a, b) => { root.crop-turn-pressed(a, b); }
+                crop-turn-dragged(a, b, c) => { root.crop-turn-dragged(a, b, c); }
+                crop-turn-released => { root.crop-turn-released(); }
                 crop-done => { if (root.crop-mode) { root.crop-in-or-out(); } }
                 crop-draw-armed <=> root.crop-draw-armed;
                 level-end(a, b, c, d) => { root.level-end(a, b, c, d); }
@@ -5396,6 +5425,8 @@ export component App inherits Window {
                                     reset-live: root.section-resets.look;
                                     reset-clicked => { root.section-reset(section); }
                                     collapsed-look <=> root.collapsed-look;
+                                    // A film's print takes the look's place.
+                                    superseded: root.film-acting;
                                     look-name <=> root.look-name;
                                     look-strength <=> root.look-strength;
                                     look-rows: root.look-rows;
@@ -5523,7 +5554,7 @@ export component App inherits Window {
                                     light-enabled <=> root.light-enabled;
                                     display-curve <=> root.display-curve;
                                     show-display-curve: root.target == 0 && root.raw-input;
-                                    display-curve-inert: root.camera-tone-curve && root.camera-profile-has-curve;
+                                    display-curve-inert: (root.camera-tone-curve && root.camera-profile-has-curve) || root.film-acting;
                                     collapsed-light <=> root.collapsed-light;
                                     opened-alone => { root.alone-with-masks(); }
                                     target-name <=> root.target-name;
@@ -5534,6 +5565,30 @@ export component App inherits Window {
                                     highlight-fill <=> root.highlight-fill;
                                     highlight-fill-takes: root.highlight-fill-takes;
                                     show-highlight-fill: root.target == 0 && root.highlight-fill-shown;
+                                    develop-changed => { root.develop-changed(); }
+                                }
+                                // The film: in the display curve's place, a
+                                // raw's, where its data is here.
+                                if section == "film" && root.shown-tab == "Develop" && root.film-available && root.raw-input: FilmSection {
+                                    reorderable: develop-stack.movable;
+                                    reorder-started => { develop-stack.start(i); }
+                                    reorder-moved(x, y) => { develop-stack.move(x, y); }
+                                    reorder-ended(commit) => { return develop-stack.end(commit); }
+                                    one-of-panel: !root.grid-open;
+                                    has-reset: true;
+                                    reset-live: root.section-resets.film;
+                                    reset-clicked => { root.section-reset(section); }
+                                    film-enabled <=> root.film-enabled;
+                                    collapsed-film <=> root.collapsed-film;
+                                    film-negative <=> root.film-negative;
+                                    film-paper <=> root.film-paper;
+                                    film-negative-name: root.film-negative-name;
+                                    film-paper-name: root.film-paper-name;
+                                    film-negatives: root.film-negatives;
+                                    film-papers: root.film-papers;
+                                    film-exposure <=> root.film-exposure;
+                                    film-halation <=> root.film-halation;
+                                    film-grain <=> root.film-grain;
                                     develop-changed => { root.develop-changed(); }
                                 }
                                 if section == "color" && (root.shown-tab == "Develop" || (root.shown-tab == "Masks" && root.target > 0)): ColorSection {
@@ -7924,6 +7979,7 @@ export component App inherits Window {
         import-note: root.import-note;
         import-facts: root.import-facts;
         import-preview: root.import-preview;
+        import-preview-note: root.import-preview-note;
         import-renamed: root.import-renamed;
         import-folders-note: root.import-folders-note;
         import-count: root.import-count;

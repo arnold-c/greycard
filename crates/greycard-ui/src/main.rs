@@ -674,7 +674,7 @@ struct Cli {
     backup: Option<PathBuf>,
     /// The names --import gives, a pattern of {date}, {yyyy}, {mm},
     /// {dd}, {hours}, {mins}, {secs}, {ms}, {name}, {num}, {camera},
-    /// {seq} and {folder} with any text
+    /// {seq}, {total} and {folder} with any text
     /// between; {name} without it
     #[arg(long, value_name = "PATTERN")]
     name: Option<String>,
@@ -1092,6 +1092,7 @@ impl State {
                 turn_pressed: None,
                 crop_drag: None,
                 crop_draw: None,
+                crop_turn: None,
                 crop_start: Default::default(),
                 crop_last: "Free".into(),
                 crop_start_due: false,

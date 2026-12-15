@@ -7,6 +7,10 @@ design note behind it.
 
 ### Interface
 
+- Dropdowns and right-click menus are drawn inside the window in greycard's own style, the same on Linux, macOS, and Windows
+  ([§907](https://github.com/jessolmstead/greycard/blob/master/docs/notes/907-menus-drawn-in-the-window.md)).
+- The zoom controls sit in the Navigator as Fit, Fill, and a level, zoom changes glide, and the Navigator shows its preview in Cull
+  ([§913](https://github.com/jessolmstead/greycard/blob/master/docs/notes/913-the-navigator-holds-the-zooms.md)).
 - Develop has an Effects tab (Shift+E) holding the Vignette, Grain, Bloom, Halation, Diffusion, and Lens blur, each with its own switch
   ([§894](https://github.com/jessolmstead/greycard/blob/master/docs/notes/894-the-effects-tab.md)).
 - After a lost graphics card puts a run on the processor, a banner in the top bar says so and offers one restart on the GPU
@@ -36,9 +40,12 @@ design note behind it.
   ([§902](https://github.com/jessolmstead/greycard/blob/master/docs/notes/902-the-zoom-kept-between-frames.md)).
 - Stepping through a shoot, the next frame's prefetch begins sooner after each step, so a steady walk waits less
   ([§903](https://github.com/jessolmstead/greycard/blob/master/docs/notes/903-the-next-frame-of-a-walk-begun-sooner.md)).
+- The Masks and Retouch dots on Develop's tool strip no longer show another frame's state after a visit to Cull or an undo.
 
 ### Develop
 
+- In crop mode a drag outside the frame turns the picture, Shift for fine steps; the Draw tool or Alt still draws a new crop (issue 607)
+  ([§908](https://github.com/jessolmstead/greycard/blob/master/docs/notes/908-the-picture-turned-by-a-drag-outside-the-crop.md)).
 - On Windows the editor starts where Direct3D falls back to its older shader compiler, where it quit at launch (issue 600)
   ([§904](https://github.com/jessolmstead/greycard/blob/master/docs/notes/904-shaders-kept-to-what-fxc-compiles.md)).
 - Zoomed past 100%, the grain in the view is the export's own, where it was drawn finer than any exported pixel; it also draws quicker there (issue 597)
@@ -65,6 +72,11 @@ design note behind it.
 
 ### Library
 
+- Stack bursts groups an Olympus or OM System focus bracket by the camera's shot number, whatever the time between its frames (issue 585)
+  ([§910](https://github.com/jessolmstead/greycard/blob/master/docs/notes/910-focus-brackets-in-stack-bursts.md)).
+- A photo whose sidecar holds only a rating, flag, label, or keywords is left alone while that sidecar is out of reach, and the status line says so in a few words.
+- An index pass that cannot look at a sidecar keeps the photo's edits, exports, versions, and marks on record, where it cleared them.
+- On a network share that answers very slowly, the grid shows the indexed photos, where it stayed empty and said the folder was not reachable (issue 615).
 - A change of the Library filter with Metadata open no longer waits on the Camera, Lens, and Style counts, about a quarter second at 100,000 frames
   ([§906](https://github.com/jessolmstead/greycard/blob/master/docs/notes/906-the-filter-columns-counted-off-the-windows-thread.md)).
 - A Lightroom catalog import over a network share is quicker: each photo is looked at once, where it was read several times.
@@ -111,6 +123,8 @@ design note behind it.
 - `{num}` in an import's or export's Name keeps the camera's file number: `IMG_0042.CR3` becomes `2026-09-24-0042.CR3` (issue 382)
   ([§876](https://github.com/jessolmstead/greycard/blob/master/docs/notes/876-the-cameras-number-in-a-name.md)).
 - The export queue writes the title, caption, keywords, rating, and label of an `.xmp` beside a frame it had not opened: they were left out (issue 382).
+- `{total}` in an import's Name or Folders and an export's Name is the count of frames, for names like `3 of 40` (discussion 59)
+  ([§914](https://github.com/jessolmstead/greycard/blob/master/docs/notes/914-a-total-naming-token.md)).
 - Exported JPEG, TIFF, and PNG files now say 300 pixels per inch, where viewers showed their own 72 or 96 (issue 555).
 
 ## 0.14.1, 2026-12-12

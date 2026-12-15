@@ -30,6 +30,18 @@ and Diffusion, and a Lens blur by the picture's depth.
       saved filter.", "Save current filter...", and "Picked"
 - [ ] "Keep the zoom between frames", the setting's name, signed
       off (§902)
+- [ ] The Film section's words signed off (§911): "FILM",
+      "Negative", "Paper", and "Film" in a preset's and the
+      history's lines
+- [ ] The Navigator's zoom words signed off (§913): "FIT", "FILL",
+      and "Fill" in the level's menu
+- [ ] The `{total}` token's words signed off (§914): "checking the
+      destination for existing frames", "checking {} of {total}:
+      {name}", "The total is checked when import starts.", and the
+      three stops, "an existing file changed after checking; start
+      the import again", "the source changed after checking; start
+      the import again", and "the duplicate check changed; start the
+      import again"
 - [ ] The lost-GPU banner's words signed off: the two messages, the
       button, its tooltip, and Dismiss (§887)
 - [ ] The filter's reasons for a bad value signed off: "iso wants a
@@ -379,7 +391,10 @@ What we mean to build, in no order within a theme.
       print's match at mid grey (§905), are in;
       and a trial on real frames ran (2026-12-13: it reads as
       film; the ochre yellow-greens and Crystal Archive's cyan
-      blacks are upstream's own); next the section and the GPU.
+      blacks are upstream's own). A first cut of the section and its
+      stage is in (§911), and the per-pixel model's GPU twin (§909);
+      next the section's leftovers on the backlog and the GPU's
+      spatial passes.
       Decided 2026-12-13: the print exposure counts from a match
       of mid grey to our display's, not upstream's meter, and Pro
       400H prints on Portra Endura by default; an edit records its

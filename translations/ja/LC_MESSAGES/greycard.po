@@ -108,12 +108,6 @@ msgstr ""
 "書き出し待ちのため、書き出される状態で表示しています。編集はそのフォルダーか"
 "ら行ってください。"
 
-#~ msgid "Full screen"
-#~ msgstr "全画面表示"
-
-#~ msgid "Full screen (F11)"
-#~ msgstr "全画面表示 (F11)"
-
 #. File menu
 #: crates/greycard-slint/ui/app.slint
 msgid "Export..."
@@ -1652,6 +1646,30 @@ msgstr "ピント"
 #, fuzzy
 msgid "Pick focus"
 msgstr "色相を選択"
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "FILM"
+msgstr ""
+
+#. Film: the negative stock
+#: crates/greycard-slint/ui/panel/edit.slint
+#, fuzzy
+msgid "Negative"
+msgstr "相対的"
+
+#. Film: the paper the negative is printed on
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Paper"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+#, fuzzy
+msgid "Halation"
+msgstr "彩度"
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Grain"
+msgstr "粒子"
 
 #: crates/greycard-slint/ui/panel/edit.slint
 msgid "DEMOSAIC"
@@ -3927,6 +3945,11 @@ msgid "Light"
 msgstr "ライト"
 
 #: crates/greycard-ui/src/carry.rs
+#, fuzzy
+msgid "Film"
+msgstr "フィルムストリップ"
+
+#: crates/greycard-ui/src/carry.rs
 msgid "White balance"
 msgstr "ホワイトバランス"
 
@@ -3963,17 +3986,8 @@ msgid "Vignette"
 msgstr "ビネット"
 
 #: crates/greycard-ui/src/carry.rs
-msgid "Grain"
-msgstr "粒子"
-
-#: crates/greycard-ui/src/carry.rs
 msgid "Bloom"
 msgstr ""
-
-#: crates/greycard-ui/src/carry.rs
-#, fuzzy
-msgid "Halation"
-msgstr "彩度"
 
 #: crates/greycard-ui/src/carry.rs
 msgid "Diffusion"
@@ -4319,6 +4333,16 @@ msgid "importing {} of {total}: {name}"
 msgstr "{total}枚中{}枚目を読み込み中：{name}"
 
 #: crates/greycard-ui/src/import.rs
+#, fuzzy
+msgid "checking the destination for existing frames"
+msgstr "バックアップ先が読み込み先と同じか、その中にあります"
+
+#: crates/greycard-ui/src/import.rs
+#, fuzzy
+msgid "checking {} of {total}: {name}"
+msgstr "{total}枚中{}枚目を読み込み中：{name}"
+
+#: crates/greycard-ui/src/import.rs
 msgid "reading it"
 msgstr "読み取り時"
 
@@ -4359,6 +4383,10 @@ msgid "{} appeared while it was copied"
 msgstr "コピー中に{}が現れました"
 
 #: crates/greycard-ui/src/import.rs
+msgid "an existing file changed after checking; start the import again"
+msgstr ""
+
+#: crates/greycard-ui/src/import.rs
 msgid "the source {} is not a folder"
 msgstr "読み込み元{}はフォルダーではありません"
 
@@ -4385,6 +4413,14 @@ msgstr "読み込み先{}がカード上にあります（{}）"
 #: crates/greycard-ui/src/import.rs
 msgid "the backup is the destination, or inside it"
 msgstr "バックアップ先が読み込み先と同じか、その中にあります"
+
+#: crates/greycard-ui/src/import.rs
+msgid "the source changed after checking; start the import again"
+msgstr ""
+
+#: crates/greycard-ui/src/import.rs
+msgid "the duplicate check changed; start the import again"
+msgstr ""
 
 #: crates/greycard-ui/src/import.rs
 msgid "the card read differently twice"
@@ -7654,6 +7690,10 @@ msgid "Not a pattern: {e}"
 msgstr "パターンではありません：{e}"
 
 #: crates/greycard-ui/src/panel/import.rs
+msgid "The total is checked when import starts."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/import.rs
 msgid "Destination missing; is the drive connected?"
 msgstr "読み込み先が見つかりません。ドライブは接続されていますか？"
 
@@ -9868,6 +9908,16 @@ msgid "Reading sidecars... {read} of {total}"
 msgstr "サイドカーを読み取り中... {total}件中{read}件"
 
 #: crates/greycard-ui/src/rows.rs
+#, fuzzy
+msgid "{name}: sidecar missing, left alone"
+msgstr "{name}のサイドカーをまだ読み取り中です：{what}"
+
+#: crates/greycard-ui/src/rows.rs
+msgid "{n} photo: sidecar missing, left alone"
+msgid_plural "{n} photos: sidecars missing, left alone"
+msgstr[0] ""
+
+#: crates/greycard-ui/src/rows.rs
 msgid "{}'s sidecar could not be read ({e}); nothing is written over it"
 msgstr "{}のサイドカーを読み取れませんでした（{e}）。上書きはしません"
 
@@ -10170,17 +10220,6 @@ msgstr "{}を破棄しました：サイドカーを取得できませんでし�
 #: crates/greycard-ui/src/rows.rs
 msgid ": left out"
 msgstr "：対象外"
-
-#. A version, edited or not, is data the default must not go
-#. over: its cell would go at the next turn, and the next save
-#. would write a sidecar without it over the real one.
-#: crates/greycard-ui/src/rows.rs
-msgid ""
-"{}'s sidecar was not found, though the library has an edit, an export or a "
-"version of it on record; nothing is written over it"
-msgstr ""
-"{}のサイドカーが見つかりませんが、ライブラリにはその編集、書き出し、または"
-"バージョンの記録があります。上書きはしません"
 
 #. Tool strip: Develop adjustment sections
 #: crates/greycard-ui/src/sidebars.rs
@@ -10520,6 +10559,19 @@ msgstr "確認中..."
 #: crates/greycard-ui/src/update.rs
 msgid "the release page is open in the browser: {url}"
 msgstr "ブラウザーでリリースページを開きました：{url}"
+
+#~ msgid "Full screen"
+#~ msgstr "全画面表示"
+
+#~ msgid "Full screen (F11)"
+#~ msgstr "全画面表示 (F11)"
+
+#~ msgid ""
+#~ "{}'s sidecar was not found, though the library has an edit, an export or "
+#~ "a version of it on record; nothing is written over it"
+#~ msgstr ""
+#~ "{}のサイドカーが見つかりませんが、ライブラリにはその編集、書き出し、または"
+#~ "バージョンの記録があります。上書きはしません"
 
 #~ msgid "Stars"
 #~ msgstr "星"

@@ -101,7 +101,6 @@ msgstr ""
 msgid "Queued for export, shown as it will export. Edit it from its folder."
 msgstr ""
 
-
 #. File menu
 #: crates/greycard-slint/ui/app.slint
 msgid "Export..."
@@ -1625,6 +1624,28 @@ msgstr ""
 #. Lens blur: click the picture where it is to be sharp
 #: crates/greycard-slint/ui/panel/edit.slint
 msgid "Pick focus"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "FILM"
+msgstr ""
+
+#. Film: the negative stock
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Negative"
+msgstr ""
+
+#. Film: the paper the negative is printed on
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Paper"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Halation"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Grain"
 msgstr ""
 
 #: crates/greycard-slint/ui/panel/edit.slint
@@ -3846,6 +3867,10 @@ msgid "Light"
 msgstr ""
 
 #: crates/greycard-ui/src/carry.rs
+msgid "Film"
+msgstr ""
+
+#: crates/greycard-ui/src/carry.rs
 msgid "White balance"
 msgstr ""
 
@@ -3882,15 +3907,7 @@ msgid "Vignette"
 msgstr ""
 
 #: crates/greycard-ui/src/carry.rs
-msgid "Grain"
-msgstr ""
-
-#: crates/greycard-ui/src/carry.rs
 msgid "Bloom"
-msgstr ""
-
-#: crates/greycard-ui/src/carry.rs
-msgid "Halation"
 msgstr ""
 
 #: crates/greycard-ui/src/carry.rs
@@ -4238,6 +4255,14 @@ msgid "importing {} of {total}: {name}"
 msgstr ""
 
 #: crates/greycard-ui/src/import.rs
+msgid "checking the destination for existing frames"
+msgstr ""
+
+#: crates/greycard-ui/src/import.rs
+msgid "checking {} of {total}: {name}"
+msgstr ""
+
+#: crates/greycard-ui/src/import.rs
 msgid "reading it"
 msgstr ""
 
@@ -4278,6 +4303,10 @@ msgid "{} appeared while it was copied"
 msgstr ""
 
 #: crates/greycard-ui/src/import.rs
+msgid "an existing file changed after checking; start the import again"
+msgstr ""
+
+#: crates/greycard-ui/src/import.rs
 msgid "the source {} is not a folder"
 msgstr ""
 
@@ -4303,6 +4332,14 @@ msgstr ""
 
 #: crates/greycard-ui/src/import.rs
 msgid "the backup is the destination, or inside it"
+msgstr ""
+
+#: crates/greycard-ui/src/import.rs
+msgid "the source changed after checking; start the import again"
+msgstr ""
+
+#: crates/greycard-ui/src/import.rs
+msgid "the duplicate check changed; start the import again"
 msgstr ""
 
 #: crates/greycard-ui/src/import.rs
@@ -7506,6 +7543,10 @@ msgid "Not a pattern: {e}"
 msgstr ""
 
 #: crates/greycard-ui/src/panel/import.rs
+msgid "The total is checked when import starts."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/import.rs
 msgid "Destination missing; is the drive connected?"
 msgstr ""
 
@@ -9657,6 +9698,16 @@ msgid "Reading sidecars... {read} of {total}"
 msgstr ""
 
 #: crates/greycard-ui/src/rows.rs
+msgid "{name}: sidecar missing, left alone"
+msgstr ""
+
+#: crates/greycard-ui/src/rows.rs
+msgid "{n} photo: sidecar missing, left alone"
+msgid_plural "{n} photos: sidecars missing, left alone"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/greycard-ui/src/rows.rs
 msgid "{}'s sidecar could not be read ({e}); nothing is written over it"
 msgstr ""
 
@@ -9987,15 +10038,6 @@ msgstr ""
 
 #: crates/greycard-ui/src/rows.rs
 msgid ": left out"
-msgstr ""
-
-#. A version, edited or not, is data the default must not go
-#. over: its cell would go at the next turn, and the next save
-#. would write a sidecar without it over the real one.
-#: crates/greycard-ui/src/rows.rs
-msgid ""
-"{}'s sidecar was not found, though the library has an edit, an export or a "
-"version of it on record; nothing is written over it"
 msgstr ""
 
 #. Tool strip: Develop adjustment sections

@@ -461,8 +461,11 @@ pub(crate) fn leave_cull(st: &mut State, app: &App, worker: &Worker, with: Optio
     if st.line(c).is_some_and(|l| edit != l.current().clone()) {
         schedule_save(st, app.as_weak());
     }
-    show_history(st, app);
+    // The state's edit before the history's read of the panel, which
+    // takes from it what the panel does not show (the masks, the
+    // patches): the frame's culled before were read in their place.
     st.develop.edit = edit.clone();
+    show_history(st, app);
     // The develop on the GPU is drawn under the edit it is a develop
     // of until this frame's lands: this frame's own, under the panel,
     // or the frame's open before the mode, under that frame's edit as
@@ -531,6 +534,7 @@ fn put_tools_down(st: &mut State, app: &App) {
     app.set_crop_mode(false);
     st.develop.crop_drag = None;
     st.develop.crop_draw = None;
+    crate::panel::crop::turn_dropped(st, app);
     st.develop.mask_drag = None;
     st.develop.patch_drag = None;
 }
@@ -3799,8 +3803,12 @@ pub(crate) fn show_filter(st: &State, app: &App) {
     let rows = crate::panel::filter_columns::shown(app).then(|| {
         let rows = crate::library::facet_rows(st);
         crate::panel::filter_columns::show(st, app, &rows, counts.total);
+        st.views.narrowed.borrow_mut().in_hand_shown(Some(&rows));
         rows.iter().any(|r| !r.inert) || crate::library::narrowed_waiting(st)
     });
+    if rows.is_none() {
+        st.views.narrowed.borrow_mut().in_hand_shown(None);
+    }
     crate::panel::filter_columns::show_in_force(st, app);
     let note = crate::library::facet_note(st, rows.unwrap_or(true));
     store.set_facet_note(note.into());

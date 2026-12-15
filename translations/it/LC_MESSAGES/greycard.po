@@ -110,12 +110,6 @@ msgstr ""
 "In coda per l'esportazione, mostrata come verrà esportata. Modificala dalla "
 "sua cartella."
 
-#~ msgid "Full screen"
-#~ msgstr "Schermo intero"
-
-#~ msgid "Full screen (F11)"
-#~ msgstr "Schermo intero (F11)"
-
 #. File menu
 #: crates/greycard-slint/ui/app.slint
 msgid "Export..."
@@ -1664,6 +1658,30 @@ msgstr "messa a fuoco"
 #, fuzzy
 msgid "Pick focus"
 msgstr "Preleva tonalità"
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "FILM"
+msgstr ""
+
+#. Film: the negative stock
+#: crates/greycard-slint/ui/panel/edit.slint
+#, fuzzy
+msgid "Negative"
+msgstr "Relativo"
+
+#. Film: the paper the negative is printed on
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Paper"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+#, fuzzy
+msgid "Halation"
+msgstr "Saturazione"
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Grain"
+msgstr "Grana"
 
 #: crates/greycard-slint/ui/panel/edit.slint
 msgid "DEMOSAIC"
@@ -3966,6 +3984,11 @@ msgid "Light"
 msgstr "Luce"
 
 #: crates/greycard-ui/src/carry.rs
+#, fuzzy
+msgid "Film"
+msgstr "Pellicola"
+
+#: crates/greycard-ui/src/carry.rs
 msgid "White balance"
 msgstr "Bilanciamento del bianco"
 
@@ -4002,17 +4025,8 @@ msgid "Vignette"
 msgstr "Vignettatura"
 
 #: crates/greycard-ui/src/carry.rs
-msgid "Grain"
-msgstr "Grana"
-
-#: crates/greycard-ui/src/carry.rs
 msgid "Bloom"
 msgstr ""
-
-#: crates/greycard-ui/src/carry.rs
-#, fuzzy
-msgid "Halation"
-msgstr "Saturazione"
 
 #: crates/greycard-ui/src/carry.rs
 msgid "Diffusion"
@@ -4378,6 +4392,16 @@ msgid "importing {} of {total}: {name}"
 msgstr "importazione {} di {total}: {name}"
 
 #: crates/greycard-ui/src/import.rs
+#, fuzzy
+msgid "checking the destination for existing frames"
+msgstr "il backup è la destinazione, o si trova al suo interno"
+
+#: crates/greycard-ui/src/import.rs
+#, fuzzy
+msgid "checking {} of {total}: {name}"
+msgstr "importazione {} di {total}: {name}"
+
+#: crates/greycard-ui/src/import.rs
 msgid "reading it"
 msgstr "durante la lettura"
 
@@ -4418,6 +4442,10 @@ msgid "{} appeared while it was copied"
 msgstr "{} è comparso durante la copia"
 
 #: crates/greycard-ui/src/import.rs
+msgid "an existing file changed after checking; start the import again"
+msgstr ""
+
+#: crates/greycard-ui/src/import.rs
 msgid "the source {} is not a folder"
 msgstr "l'origine {} non è una cartella"
 
@@ -4444,6 +4472,14 @@ msgstr "la destinazione {} è sulla scheda ({})"
 #: crates/greycard-ui/src/import.rs
 msgid "the backup is the destination, or inside it"
 msgstr "il backup è la destinazione, o si trova al suo interno"
+
+#: crates/greycard-ui/src/import.rs
+msgid "the source changed after checking; start the import again"
+msgstr ""
+
+#: crates/greycard-ui/src/import.rs
+msgid "the duplicate check changed; start the import again"
+msgstr ""
 
 #: crates/greycard-ui/src/import.rs
 msgid "the card read differently twice"
@@ -7878,6 +7914,10 @@ msgid "Not a pattern: {e}"
 msgstr "Schema non valido: {e}"
 
 #: crates/greycard-ui/src/panel/import.rs
+msgid "The total is checked when import starts."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/import.rs
 msgid "Destination missing; is the drive connected?"
 msgstr "Destinazione mancante; il disco è collegato?"
 
@@ -10203,6 +10243,17 @@ msgid "Reading sidecars... {read} of {total}"
 msgstr "Lettura dei sidecar... {read} di {total}"
 
 #: crates/greycard-ui/src/rows.rs
+#, fuzzy
+msgid "{name}: sidecar missing, left alone"
+msgstr "il sidecar di {name} è ancora in lettura: {what}"
+
+#: crates/greycard-ui/src/rows.rs
+msgid "{n} photo: sidecar missing, left alone"
+msgid_plural "{n} photos: sidecars missing, left alone"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/greycard-ui/src/rows.rs
 msgid "{}'s sidecar could not be read ({e}); nothing is written over it"
 msgstr ""
 "non è stato possibile leggere il sidecar di {} ({e}); non viene sovrascritto"
@@ -10541,17 +10592,6 @@ msgstr "{}: nessun effetto, i sidecar non sono arrivati"
 #: crates/greycard-ui/src/rows.rs
 msgid ": left out"
 msgstr ": esclusa"
-
-#. A version, edited or not, is data the default must not go
-#. over: its cell would go at the next turn, and the next save
-#. would write a sidecar without it over the real one.
-#: crates/greycard-ui/src/rows.rs
-msgid ""
-"{}'s sidecar was not found, though the library has an edit, an export or a "
-"version of it on record; nothing is written over it"
-msgstr ""
-"il sidecar di {} non è stato trovato, anche se la libreria ne registra una "
-"modifica, un'esportazione o una versione; non viene sovrascritto"
 
 #. Tool strip: Develop adjustment sections
 #: crates/greycard-ui/src/sidebars.rs
@@ -10899,6 +10939,19 @@ msgstr "Verifica..."
 #: crates/greycard-ui/src/update.rs
 msgid "the release page is open in the browser: {url}"
 msgstr "la pagina della release è aperta nel browser: {url}"
+
+#~ msgid "Full screen"
+#~ msgstr "Schermo intero"
+
+#~ msgid "Full screen (F11)"
+#~ msgstr "Schermo intero (F11)"
+
+#~ msgid ""
+#~ "{}'s sidecar was not found, though the library has an edit, an export or "
+#~ "a version of it on record; nothing is written over it"
+#~ msgstr ""
+#~ "il sidecar di {} non è stato trovato, anche se la libreria ne registra "
+#~ "una modifica, un'esportazione o una versione; non viene sovrascritto"
 
 #~ msgid "Stars"
 #~ msgstr "Stelle"

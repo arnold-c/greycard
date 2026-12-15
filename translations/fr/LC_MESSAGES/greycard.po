@@ -109,12 +109,6 @@ msgstr ""
 "Ajoutée à la file d'exportation, cette photo est affichée telle qu'elle sera "
 "exportée. Modifiez-la depuis son dossier."
 
-#~ msgid "Full screen"
-#~ msgstr "Plein écran"
-
-#~ msgid "Full screen (F11)"
-#~ msgstr "Plein écran (F11)"
-
 #. File menu
 #: crates/greycard-slint/ui/app.slint
 msgid "Export..."
@@ -1663,6 +1657,30 @@ msgstr "netteté"
 #, fuzzy
 msgid "Pick focus"
 msgstr "Prélever une teinte"
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "FILM"
+msgstr ""
+
+#. Film: the negative stock
+#: crates/greycard-slint/ui/panel/edit.slint
+#, fuzzy
+msgid "Negative"
+msgstr "Relatif"
+
+#. Film: the paper the negative is printed on
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Paper"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/edit.slint
+#, fuzzy
+msgid "Halation"
+msgstr "Saturation"
+
+#: crates/greycard-slint/ui/panel/edit.slint
+msgid "Grain"
+msgstr "Grain"
 
 #: crates/greycard-slint/ui/panel/edit.slint
 msgid "DEMOSAIC"
@@ -3975,6 +3993,11 @@ msgid "Light"
 msgstr "Lumière"
 
 #: crates/greycard-ui/src/carry.rs
+#, fuzzy
+msgid "Film"
+msgstr "Film fixe"
+
+#: crates/greycard-ui/src/carry.rs
 msgid "White balance"
 msgstr "Balance des blancs"
 
@@ -4011,17 +4034,8 @@ msgid "Vignette"
 msgstr "Vignettage"
 
 #: crates/greycard-ui/src/carry.rs
-msgid "Grain"
-msgstr "Grain"
-
-#: crates/greycard-ui/src/carry.rs
 msgid "Bloom"
 msgstr ""
-
-#: crates/greycard-ui/src/carry.rs
-#, fuzzy
-msgid "Halation"
-msgstr "Saturation"
 
 #: crates/greycard-ui/src/carry.rs
 msgid "Diffusion"
@@ -4386,6 +4400,16 @@ msgid "importing {} of {total}: {name}"
 msgstr "importation de {} sur {total} : {name}"
 
 #: crates/greycard-ui/src/import.rs
+#, fuzzy
+msgid "checking the destination for existing frames"
+msgstr "la sauvegarde est la destination ou se trouve dedans"
+
+#: crates/greycard-ui/src/import.rs
+#, fuzzy
+msgid "checking {} of {total}: {name}"
+msgstr "importation de {} sur {total} : {name}"
+
+#: crates/greycard-ui/src/import.rs
 msgid "reading it"
 msgstr "lecture en cours"
 
@@ -4426,6 +4450,10 @@ msgid "{} appeared while it was copied"
 msgstr "{} est apparu pendant la copie"
 
 #: crates/greycard-ui/src/import.rs
+msgid "an existing file changed after checking; start the import again"
+msgstr ""
+
+#: crates/greycard-ui/src/import.rs
 msgid "the source {} is not a folder"
 msgstr "la source {} n'est pas un dossier"
 
@@ -4452,6 +4480,14 @@ msgstr "la destination {} se trouve sur la carte ({})"
 #: crates/greycard-ui/src/import.rs
 msgid "the backup is the destination, or inside it"
 msgstr "la sauvegarde est la destination ou se trouve dedans"
+
+#: crates/greycard-ui/src/import.rs
+msgid "the source changed after checking; start the import again"
+msgstr ""
+
+#: crates/greycard-ui/src/import.rs
+msgid "the duplicate check changed; start the import again"
+msgstr ""
 
 #: crates/greycard-ui/src/import.rs
 msgid "the card read differently twice"
@@ -7922,6 +7958,10 @@ msgid "Not a pattern: {e}"
 msgstr "Motif invalide : {e}"
 
 #: crates/greycard-ui/src/panel/import.rs
+msgid "The total is checked when import starts."
+msgstr ""
+
+#: crates/greycard-ui/src/panel/import.rs
 msgid "Destination missing; is the drive connected?"
 msgstr "Destination introuvable ; le disque est-il connecté ?"
 
@@ -10279,6 +10319,17 @@ msgid "Reading sidecars... {read} of {total}"
 msgstr "Lecture des fichiers annexes... {read} sur {total}"
 
 #: crates/greycard-ui/src/rows.rs
+#, fuzzy
+msgid "{name}: sidecar missing, left alone"
+msgstr "lecture du fichier annexe de {name} en cours : {what}"
+
+#: crates/greycard-ui/src/rows.rs
+msgid "{n} photo: sidecar missing, left alone"
+msgid_plural "{n} photos: sidecars missing, left alone"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/greycard-ui/src/rows.rs
 msgid "{}'s sidecar could not be read ({e}); nothing is written over it"
 msgstr ""
 "impossible de lire le fichier annexe de {} ({e}) ; rien ne sera écrit par-"
@@ -10618,17 +10669,6 @@ msgstr "{} abandonné : les fichiers annexes n'ont pas été chargés"
 #: crates/greycard-ui/src/rows.rs
 msgid ": left out"
 msgstr ": exclu"
-
-#. A version, edited or not, is data the default must not go
-#. over: its cell would go at the next turn, and the next save
-#. would write a sidecar without it over the real one.
-#: crates/greycard-ui/src/rows.rs
-msgid ""
-"{}'s sidecar was not found, though the library has an edit, an export or a "
-"version of it on record; nothing is written over it"
-msgstr ""
-"fichier annexe de {} introuvable, alors que la bibliothèque conserve ses "
-"modifications, une exportation ou une version ; rien ne sera écrit par-dessus"
 
 #. Tool strip: Develop adjustment sections
 #: crates/greycard-ui/src/sidebars.rs
@@ -10986,6 +11026,20 @@ msgstr "Vérification..."
 #: crates/greycard-ui/src/update.rs
 msgid "the release page is open in the browser: {url}"
 msgstr "la page de la version s'est ouverte dans le navigateur : {url}"
+
+#~ msgid "Full screen"
+#~ msgstr "Plein écran"
+
+#~ msgid "Full screen (F11)"
+#~ msgstr "Plein écran (F11)"
+
+#~ msgid ""
+#~ "{}'s sidecar was not found, though the library has an edit, an export or "
+#~ "a version of it on record; nothing is written over it"
+#~ msgstr ""
+#~ "fichier annexe de {} introuvable, alors que la bibliothèque conserve ses "
+#~ "modifications, une exportation ou une version ; rien ne sera écrit par-"
+#~ "dessus"
 
 #~ msgid "Stars"
 #~ msgstr "Étoiles"

@@ -193,8 +193,6 @@ Requests nobody has agreed to yet. A line here is not a promise.
 
 ### Develop tools and film
 
-- [ ] The picture turned by a drag outside the crop frame, as
-      Lightroom does (issue 607)
 - [ ] The film's folded table for OkLCh into sRGB: ΔE up to 1.7
       between nodes at 33³ on the compression's creases, 0.27 at
       65³ (§886). Before that path is offered, a larger table for
@@ -285,8 +283,6 @@ Requests nobody has agreed to yet. A line here is not a promise.
 - [ ] A crop held to a longest side in pixels, to judge what
       resolution a tight crop leaves, as RawTherapee has (discussion
       194)
-- [ ] Turn the picture by dragging on it in the Crop tab, as Lightroom
-      does (discussion 59)
 - [ ] Saturation in the shadows or the highlights alone, with the
       hue held (pixls, 2026-10-24)
 - [ ] A default preset applied to every frame on its first open, so
@@ -589,9 +585,8 @@ Requests nobody has agreed to yet. A line here is not a promise.
       off, so a stand-in profile's name goes out as the lens; and a
       source's LensMake is kept beside a LensModel we fill, where
       they may disagree (§737). The owner's call
-- [ ] A `{total}` token in the import's and the export's Name, for
-      "3 of 40", and renaming files already in the library by a
-      pattern (discussion 59)
+- [ ] Renaming files already in the library by a pattern
+      (discussion 59)
 - [ ] An export color space "as shot": the camera's setting for a raw,
       the file's own profile for a picture (a pixls tester,
       2026-11-22)
@@ -1111,9 +1106,32 @@ What a landing or a review left behind, too fine to plan from alone. Read a them
 
 ### Develop tools and film
 
-- [ ] The film's grey match builds a whole model each call, and
-      the render builds it again: a match inside `Film`, or one that
-      takes the model's cache, before a slider calls it (§905)
+- [ ] The Film section before a release (§911): the grey match and
+      the pack's read off the window's thread (`panel/film.rs`
+      `base_for`, `stages::same_develop` from `develops_alike`),
+      neither waiting on the models' lock, and a failed match kept
+- [ ] The film's render stopped by a newer edit, and kept off the
+      reduced pool or given a cheap proxy there: a grid picture of
+      a film frame is a whole print today (§911)
+- [ ] A film carried by a preset to a machine with no pack: shown
+      or flagged, and the develop's key told of the pack, so a pack
+      installed later is not hidden by a cached picture (§911)
+- [ ] `film-acting` in the panel follows the stage: a JPEG carrying
+      a film, or a pair whose match failed, shows the Look as
+      superseded while it still renders (§911)
+- [ ] The film's tests that need the pack pass over themselves in
+      CI unseen; run them on the made pack. The section's spoken
+      names and its keyboard walk are untested, and it has no guide
+      text. Untested with masks, soft proof, and HDR output (§911)
+- [ ] A base missing from a preset or a hand-written sidecar is
+      matched at each develop and not written back (§911)
+- [ ] The film on the GPU, what §909 left: the spatial passes
+      (halation, diffusion, grain, glare, unsharp mask), the unfolded
+      path for an encoded output with glare, and the tables held by
+      the model's parts in the engine
+- [ ] The film shader reads cell 0 for a NaN coordinate where the
+      reference returns NaN; unreachable while the scene's entry
+      turns a NaN pixel black (§909)
 - [ ] The film's grey match probes with the output's encoding off;
       a folded render with it on lands grey slightly off (§905)
 - [ ] A `GreyFit` does not say which exposure it moves, so one
@@ -1143,22 +1161,27 @@ What a landing or a review left behind, too fine to plan from alone. Read a them
 
 ### Library, sidecars, culling, and search
 
-- [ ] On a share that answers slowly the list's read never lands
-      and the grid stays empty: `Look::run` lists every folder of
-      a root that answered its look, reads sidecars for files with
-      no row, and stats the open frame, none with a time limit;
-      index rows should land first and the disk after (issue 615)
+- [ ] A focus bracket's run (§910) is still split by a picture of
+      another name beside a shot, and by a camera HEIF or TIFF of
+      the same name: only the same-name JPEG is passed over
+- [ ] On a slow share the list's read still reads sidecars for
+      files with no row, with no time limit, and waits on the disk
+      before the index's rows show: rows first, the disk after
+      (issue 615; the folders' and the open frame's looks are bound)
+- [ ] A list read resolves each new folder's mount by reading the
+      mount table again, a few hundred ms at launch on a big library
 - [ ] A pass set aside for saying nothing keeps reading while new
       passes start on the same mount, several walks on one slow
       share at once (issue 615)
 - [ ] "isn't reachable" is said of a root whose pass was only set
       aside as slow; it wants words of its own (issue 615)
-- [ ] A row holding only marks (rating, flag, label, keywords) is
-      not "on record" (`rows::on_record`), so with its sidecar out
-      of reach on a share a preset, paste, or rating key writes a
-      fresh sidecar over the real one; counting marks would refuse
-      frames rated from an XMP or the camera with no sidecar, so
-      it wants a design (issue 603's review)
+- [ ] A sidecar deleted by hand on a share, of a frame the index
+      has one on record for, is refused until a pass clears the
+      row, a marks-only frame now among them; a pass takes a
+      share's stale "not found" for gone, with no listing check
+- [ ] The sidecar joins in `archive.rs` and `sync.rs`
+      (`save_unchecked`) read and merge on their own, past
+      `rows::take`'s guard: to be read against a sidecar out of reach
 - [ ] A rename over a sidecar another program briefly holds is
       retried on Windows only; a Mac on a share may want the same
       for EBUSY, EACCES, and EPERM, once a log shows it (issue 605)
@@ -1304,6 +1327,9 @@ What a landing or a review left behind, too fine to plan from alone. Read a them
 
 ### Export and interop with other apps
 
+- [ ] A Lightroom import cannot be stopped once it writes: the stop
+      is read during the look and once before the write, and Cancel
+      does nothing after (PR 578's review)
 - [ ] An export's encode and write timed in the log beside the
       develop's stages: about a second a frame at 45 MP is unsaid
       (issue 425)
@@ -1476,6 +1502,27 @@ What a landing or a review left behind, too fine to plan from alone. Read a them
 
 ### The interface
 
+- [ ] The Navigator's zooms (§913): Fill is no mode. Space, Z, and a
+      click on the picture go back to Fit with Fill chosen, and a
+      resize or full screen at Fill overwrites the custom level
+- [ ] The Navigator's zooms (§913): a second press during a glide
+      reads the zoom in between, so Space twice from Fit ends at 1:1
+- [ ] The Navigator's zooms (§913): Space from Fit jumps with no
+      glide when the raw has a focus point
+- [ ] The Navigator's zooms (§913): the level's label disagrees with
+      its menu, 6% reading 6.3% and 66% reading 66.7%
+- [ ] The Navigator's zooms (§913): the chevron menus do not open
+      from the keyboard, and `zoom-text` is computed and never shown
+- [ ] In-window menus (§907): the test of a pick under an open submenu
+      checks only that the menus shut, not the flag
+- [ ] In-window menus (§907): a parent menu's row lights only after the
+      250 ms rest while a submenu is open, and the wheel does not scroll it
+- [ ] In-window menus (§907): no test of a dropdown at the window's bottom
+      edge, of a resize, or of a scale change with a menu open
+- [ ] In-window menus (§907): a menu opened from inside another popover
+      would draw offset by that popover's place; none is today
+- [ ] In-window menus (§907): Esc closes every level where the system's
+      menus close one; `MenuState.cards` is not cleared when menus shut
 - [ ] Find a lens's matches brought into the panel's view when they
       open: with the field near the panel's foot they are cut off
       until the panel is scrolled (found by pull request 529's tests)
