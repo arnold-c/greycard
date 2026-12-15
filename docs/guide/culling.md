@@ -90,11 +90,7 @@ cameras said another. Each frame's line shows its time and the zone
 its camera said.
 
 **Clock correction** is for a clock that was off, in the form **Shift
-capture time** takes. If you photographed a clock during the shoot (a
-phone, or the GPS logger's screen), switch on **Correct from a photo of
-a clock**, choose that frame, type the time the clock in it shows, and
-**Set** works the correction out. It sets the correction, not the
-zone. **Match within** is how near in time a point must be
+capture time** takes. **Match within** is how near in time a point must be
 (five minutes to start). A frame taken between two points within that
 time is placed between them; one with a point on one side only takes
 that point; one with none stays as it was. A track has a point every

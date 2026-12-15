@@ -55,18 +55,8 @@ export component GeotagSheet inherits Rectangle {
     /// How many frames Geotag places, and whether it is on.
     in property <int> geotag-count;
     in property <bool> geotag-ready;
-    /// The clock photo: the frames to choose the one of a clock among,
-    /// the one chosen, the time its clock shows, and what Set made of
-    /// it. Its row is off until switched on, each time the sheet opens.
-    in property <[string]> geotag-clock-frames;
-    in-out property <int> geotag-clock-index;
-    in-out property <string> geotag-clock-time;
-    in property <string> geotag-clock-said;
-    property <bool> clock-on: false;
     callback geotag-choose();
     callback geotag-edited();
-    /// Set: the clock correction from the frame chosen and the time.
-    callback geotag-clock-set();
     /// false Cancel, true Geotag.
     callback geotag-answered(bool);
 
@@ -149,60 +139,6 @@ export component GeotagSheet inherits Rectangle {
                         }
                     }
                     Rectangle { horizontal-stretch: 1; }
-                }
-                // A frame of a clock (a phone's, the GPS logger's) and
-                // the time it shows: the clock correction that takes the
-                // frame's time to it. Not the zone: the clock in the
-                // picture shows the camera's zone's time too. Off, and
-                // greyed, until switched on.
-                HorizontalLayout {
-                    spacing: Theme.space-2;
-                    clock-name := SettingName {
-                        text: @tr("Correct from a photo of a clock");
-                        color: root.clock-on ? Theme.text : Theme.text-muted;
-                    }
-                    VerticalLayout {
-                        alignment: center;
-                        Switch {
-                            label: clock-name.text;
-                            checked <=> root.clock-on;
-                        }
-                    }
-                    IconChoice {
-                        width: 220px;
-                        enabled: root.clock-on;
-                        name: @tr("The frame of a clock");
-                        by-index: true;
-                        options: root.geotag-clock-frames;
-                        current-index <=> root.geotag-clock-index;
-                    }
-                    TextField {
-                        width: 110px;
-                        horizontal-stretch: 0;
-                        enabled: root.clock-on;
-                        name: @tr("The time the clock shows");
-                        text <=> root.geotag-clock-time;
-                        placeholder-text: "14:05:20";
-                        accepted(t) => { root.geotag-clock-set(); }
-                    }
-                    PanelButton {
-                        text: @tr("Set");
-                        enabled: root.clock-on && root.geotag-clock-time != "";
-                        clicked => { root.geotag-clock-set(); }
-                    }
-                    Rectangle { horizontal-stretch: 1; }
-                }
-                if root.clock-on && root.geotag-clock-said == "": Text {
-                    text: @tr("Choose the frame you took of a clock (a phone, the GPS logger's screen) and type the time it shows. Set puts the difference from the camera's clock in Clock correction.");
-                    font-size: SheetText.small;
-                    color: Theme.text-secondary;
-                    wrap: word-wrap;
-                }
-                if root.geotag-clock-said != "": Text {
-                    text: root.geotag-clock-said;
-                    font-size: SheetText.small;
-                    color: Theme.text-secondary;
-                    wrap: word-wrap;
                 }
                 HorizontalLayout {
                     spacing: Theme.space-2;

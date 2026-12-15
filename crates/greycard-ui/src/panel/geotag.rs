@@ -364,11 +364,6 @@ fn open(st: &mut State, app: &App) -> Option<Vec<Unread>> {
     app.set_geotag_withins(ModelRc::new(VecModel::from(withins)));
     app.set_geotag_within_index(WITHINS.iter().position(|&s| s == WITHIN).unwrap_or(0) as i32);
     app.set_geotag_replace(false);
-    let names: Vec<slint::SharedString> = frames.iter().map(|c| c.name.clone().into()).collect();
-    app.set_geotag_clock_frames(ModelRc::new(VecModel::from(names)));
-    app.set_geotag_clock_index(0);
-    app.set_geotag_clock_time(String::new().into());
-    app.set_geotag_clock_said(String::new().into());
     st.sheets.position.geotag_asks += 1;
     st.sheets.position.geotag = Some(Asked {
         generation: st.sheets.position.geotag_asks,
@@ -697,59 +692,6 @@ pub(crate) fn show(st: &mut State, app: &App) {
     app.set_geotag_ready(tally.placed > 0);
 }
 
-/// Set, beside the clock photo: the clock correction that takes the
-/// frame chosen to the time its clock shows, put in the correction's
-/// field and the preview made again; or why not, under the row. The
-/// clock is read in the zone the sheet falls back on (the one chosen,
-/// or this computer's under "As the camera recorded it"), and the
-/// frame in the zone the sheet reads it in, its camera's own there:
-/// the gap between the two is the zones', not the clock's.
-pub(crate) fn clock_set(st: &mut State, app: &App) {
-    let Some(asked) = st.sheets.position.geotag.as_ref() else {
-        return;
-    };
-    let Some(frame) = usize::try_from(app.get_geotag_clock_index())
-        .ok()
-        .and_then(|i| asked.frames.get(i))
-    else {
-        return;
-    };
-    let shown = app.get_geotag_clock_time();
-    let said = match frame.taken {
-        None => tr!(
-            "{name} has no capture time to set the clock by",
-            name = frame.name.clone()
-        ),
-        Some(taken) => {
-            let (zone, fixed) = zone_of(app);
-            let fallback = |local| fixed.unwrap_or_else(|| local_offset(local));
-            let seen = Frame {
-                taken: Some(taken),
-                zone: frame.zone,
-                has_position: false,
-            };
-            let ahead = geotag::zone_at(zone, &seen, taken, fallback) - fallback(taken);
-            clock_words(app, taken, &shown, ahead)
-        }
-    };
-    app.set_geotag_clock_said(said.into());
-    show(st, app);
-}
-
-/// What Set says of the clock's time `shown` against a frame taken at
-/// `taken`, its camera's zone `ahead` seconds east of the clock's,
-/// putting the correction in its field when it reads.
-fn clock_words(app: &App, taken: i64, shown: &str, ahead: i64) -> String {
-    match geotag::correction_from_clock(taken, shown, ahead) {
-        None => tr!("Type the time the clock shows, as 14:05:20"),
-        Some(c) => {
-            let field = crate::panel::time_shift::field(c);
-            app.set_geotag_correction(field.clone().into());
-            tr!("Clock correction set to {field}", field = field)
-        }
-    }
-}
-
 /// Choose files...: the GPX files picked read on a thread of their own,
 /// whichever thread the chooser answers on (the window's, on some
 /// platforms), and taken into the sheet.
@@ -1015,14 +957,6 @@ pub(crate) fn install(app: &App, state: &Rc<Shared>, worker: &Rc<Worker>) {
         app.on_geotag_edited(move || {
             if let Some(app) = app_weak.upgrade() {
                 show(&mut state.borrow_mut(), &app);
-            }
-        });
-    }
-    {
-        let (state, app_weak) = (state.clone(), app.as_weak());
-        app.on_geotag_clock_set(move || {
-            if let Some(app) = app_weak.upgrade() {
-                clock_set(&mut state.borrow_mut(), &app);
             }
         });
     }
@@ -1527,73 +1461,6 @@ mod tests {
             "2026-11-21 13:45:46"
         );
         assert_eq!(time_words("", Some(60)), "");
-    }
-
-    /// Set, beside a frame of a clock and the time it shows, puts the
-    /// correction between them in its field; nonsense, or a frame with
-    /// no time, says why and leaves the field.
-    #[test]
-    fn a_clock_photo_sets_the_correction() {
-        let app = window(1);
-        let (state, _worker) = state_for(&app, folder(1));
-        app.set_geotag_correction("+0:00:00".into());
-        state.borrow_mut().sheets.position.geotag = Some(Asked::new(
-            vec![
-                chosen("clock.tif", Some("2026-11-21 14:03:10"), false),
-                chosen("dark.tif", None, false),
-            ],
-            None,
-        ));
-        app.set_geotag_clock_index(0);
-        app.set_geotag_clock_time("14:05:20".into());
-        clock_set(&mut state.borrow_mut(), &app);
-        let set = crate::panel::time_shift::parse_delta(&app.get_geotag_correction());
-        assert_eq!(set, Some(130));
-        assert!(
-            app.get_geotag_clock_said()
-                .starts_with("Clock correction set to ")
-        );
-        app.set_geotag_clock_time("soon".into());
-        clock_set(&mut state.borrow_mut(), &app);
-        assert!(app.get_geotag_clock_said().contains("14:05:20"));
-        app.set_geotag_clock_index(1);
-        app.set_geotag_clock_time("14:05:20".into());
-        clock_set(&mut state.borrow_mut(), &app);
-        assert!(app.get_geotag_clock_said().contains("no capture time"));
-        assert_eq!(
-            crate::panel::time_shift::parse_delta(&app.get_geotag_correction()),
-            Some(130),
-            "the field as it was"
-        );
-    }
-
-    /// Under "As the camera recorded it" the clock is read in this
-    /// computer's zone and the frame in its camera's: a camera on
-    /// +01:00 reading 14:00 beside a clock that shows the same moment
-    /// on this computer's time was right, and Set says so
-    /// (jessolmstead/greycard#619).
-    #[test]
-    fn a_clock_photo_counts_the_camera_s_zone_once() {
-        let app = window(1);
-        let (state, _worker) = state_for(&app, folder(1));
-        app.set_geotag_zones(ModelRc::new(VecModel::from(zone_names())));
-        app.set_geotag_zone_index(AS_RECORDED);
-        app.set_geotag_correction("+0:00:00".into());
-        let taken = greycard_core::exif::seconds_of("2026-11-21 14:00:00").unwrap();
-        state.borrow_mut().sheets.position.geotag = Some(Asked::new(
-            vec![Chosen {
-                zone: Some(60),
-                ..chosen("clock.tif", Some("2026-11-21 14:00:00"), false)
-            }],
-            None,
-        ));
-        // 13:00 UTC, on this computer's clock.
-        let moment = taken - 3600;
-        let shown = geotag::utc_words((moment + local_offset(taken)) * 1000);
-        app.set_geotag_clock_index(0);
-        app.set_geotag_clock_time(shown.into());
-        clock_set(&mut state.borrow_mut(), &app);
-        assert_eq!(app.get_geotag_correction(), "+0:00:00");
     }
 
     /// After a geotag the status line says how many frames were placed,

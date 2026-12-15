@@ -142,6 +142,8 @@ position set here, and the camera's own stays in the raw.
 - The track seen in time and drawn, with no map under it: a pull
   request of its own, since a map is coming and the track belongs on
   it.
+- The clock correction worked out from a frame of a clock and the time
+  it shows: a pull request of its own.
 - A Lightroom catalog's GPS taken on import.
 - Clear position cannot take the camera's GPS out of an export; only
   Metadata: None does.

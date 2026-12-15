@@ -2791,11 +2791,6 @@ export component App inherits Window {
     in property <string> geotag-warning;
     in property <[GeotagRow]> geotag-rows: [];
     callback geotag-row-clicked(int);
-    in property <[string]> geotag-clock-frames: [];
-    in-out property <int> geotag-clock-index: 0;
-    in-out property <string> geotag-clock-time;
-    in property <string> geotag-clock-said;
-    callback geotag-clock-set();
     in property <int> geotag-count: 0;
     in property <bool> geotag-ready: false;
     callback geotag-choose();
@@ -7655,11 +7650,6 @@ export component App inherits Window {
         geotag-warning: root.geotag-warning;
         geotag-rows: root.geotag-rows;
         geotag-row-clicked(row) => { root.geotag-row-clicked(row); }
-        geotag-clock-frames: root.geotag-clock-frames;
-        geotag-clock-index <=> root.geotag-clock-index;
-        geotag-clock-time <=> root.geotag-clock-time;
-        geotag-clock-said: root.geotag-clock-said;
-        geotag-clock-set => { root.geotag-clock-set(); }
         geotag-count: root.geotag-count;
         geotag-ready: root.geotag-ready;
         geotag-choose => { root.geotag-choose(); }
