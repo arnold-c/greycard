@@ -33,7 +33,7 @@ say which of the three it meant, which the compiler then checked.
 
 The `.gcd` writes a withheld position as `"position": "withheld"`
 beside the place's `{"lat": .., "lon": ..}`. It holds the same level
-as a place (file level 21, [the GPX note](geotagging-from-a-gpx-track.md)), which no released build has, so no
+as a place (file level 23, [the GPX note](geotagging-from-a-gpx-track.md)), which no released build has, so no
 level was added. A word this build cannot read is no position, as before.
 
 The XMP writes `greycard:Position` as `none`. Our own GPS tags, the

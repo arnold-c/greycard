@@ -15,7 +15,7 @@ use crate::{App, Shared};
 /// A sidecar a build at schema 22 wrote: floors read 10, write 22, a
 /// state at 22 with a field this build does not know, a rating, the
 /// reject flag, and a turn.
-const NEWER: &str = r#"{"floors": {"read": 10, "write": 22}, "current": {"version": 22, "light": {"exposure": 0.5, "sparkle": 1}}, "meta": {"rating": 3, "flag": "reject"}, "turn": 1}"#;
+const NEWER: &str = r#"{"floors": {"read": 10, "write": 40}, "current": {"version": 40, "light": {"exposure": 0.5, "sparkle": 1}}, "meta": {"rating": 3, "flag": "reject"}, "turn": 1}"#;
 
 const WORDS: &str = "Read-only: made with a newer greycard";
 

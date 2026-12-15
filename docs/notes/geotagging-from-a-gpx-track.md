@@ -21,9 +21,11 @@ place kept. Two copies join it as a field of its own (§233), with its
 own time in `meta_at`.
 
 A build before it drops the field on a write, so it raises the write
-floor (§734's rule) as a field outside the states: file level 21 in
-`FILE_LEVELS`, entered in the sidecar census beside the location's
-words. The tests that stood for a newer build moved to 40, past this
+floor (§734's rule) as a field outside the states: file level 23 in
+`FILE_LEVELS` (`levels::POSITION_LEVEL`), entered in the sidecar
+census beside the location's words. 21 is the film's, and 22 is held
+for the negative conversion (#627), which the levels' test skips
+until it lands. The tests that stood for a newer build moved to 40, past this
 level and those other open work is claiming.
 
 ## The XMP
@@ -131,7 +133,7 @@ position set here, and the camera's own stays in the raw.
 
 Edit: a position written to six places and left out when none, read
 loosely and held to the globe, joined as a field of its own, raising the
-write floor to 21 and back; a change set and cleared, each frame its
+write floor to 23 and back; a change set and cleared, each frame its
 own, shared or Mixed. XMP: written where other tools look and read back
 exactly, every hemisphere and below the sea, another tool's shown and
 never taken and left as it was by a star pressed here, every spelling of

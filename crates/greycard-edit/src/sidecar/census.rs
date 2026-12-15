@@ -26,7 +26,7 @@ use std::collections::BTreeSet;
 use serde_json::Value;
 
 use super::*;
-use crate::levels::{FILE_LEVELS, KNOWN};
+use crate::levels::{FILE_LEVELS, KNOWN, POSITION_LEVEL};
 use crate::line::{HeadAt, LineOut, Snapshot, SnapshotOut, Step, StepOut};
 use crate::meta::{Flag, Label, Laid, Set, Times};
 use crate::sync::Revision;
@@ -438,8 +438,8 @@ const LATER: &[(&str, &str, Since)] = &[
     // Where the frame was taken, a place or withheld, and when it was
     // set: typed or chosen by the user (a GPX track, a paste, Clear
     // position), and in no other file of ours.
-    ("Meta", "position", Since::Level(21)),
-    ("Times", "position", Since::Level(21)),
+    ("Meta", "position", Since::Level(POSITION_LEVEL)),
+    ("Times", "position", Since::Level(POSITION_LEVEL)),
     // 0.14.0: the hand-overs to another app (Edit in).
     ("Line", "handed_over", Since::Dropped(RECORD)),
     ("Step", "handed_over", Since::Dropped(RECORD)),
