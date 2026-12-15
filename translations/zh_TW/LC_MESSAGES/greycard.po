@@ -844,115 +844,6 @@ msgstr ""
 msgid "Reset all"
 msgstr "全部重設"
 
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "CULLING"
-msgstr "挑片"
-
-#. Culling section: the row that picks which picture is shown
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Picture"
-msgstr "影像"
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Camera JPEG"
-msgstr "相機 JPEG"
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Camera JPEG pictures"
-msgstr "相機 JPEG 影像"
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Developed"
-msgstr "已處理"
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Developed pictures"
-msgstr "處理後的影像"
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid ""
-"1-5 stars · P pick · X reject · U unflag · 6-9 label · Space 1:1 · Enter "
-"develops"
-msgstr ""
-"1-5 星 · P 留用 · X 排除 · U 取消旗標 · 6-9 色標 · Space 1:1 · Enter 編修"
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid ""
-"1-5 stars · P pick · X reject · U unflag · 6-9 label · Space 1:1 · V "
-"compare · Enter develops"
-msgstr ""
-"1-5 星 · P 留用 · X 排除 · U 取消旗標 · 6-9 色標 · Space 1:1 · V 比較 · "
-"Enter 編修"
-
-#. Culling section: the row with the Left and Right buttons
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Turn"
-msgstr "轉向"
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Left"
-msgstr "向左"
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Turn the frame left"
-msgstr "將相片向左轉"
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Right"
-msgstr "向右"
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Turn the frame right"
-msgstr "將相片向右轉"
-
-#. Culling section: the row with the filter bar's toggle
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Show"
-msgstr "顯示"
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Compare"
-msgstr "比較"
-
-#: crates/greycard-slint/ui/panel/cull.slint
-#, fuzzy
-msgid "Keep this frame on the left"
-msgstr "將此相片設為"
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Move on after a rating, flag or label"
-msgstr "評星等、加旗標或色標後跳到下一張"
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "No rejects to move"
-msgstr "沒有要移動的排除相片"
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Move {n} reject..."
-msgid_plural "Move {n} rejects..."
-msgstr[0] "移動 {n} 張排除的相片..."
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Move {n} frame back to {}"
-msgid_plural "Move {n} frames back to {}"
-msgstr[0] "將 {n} 張相片移回 {}"
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Move back to {}"
-msgstr "移回 {}"
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Delete selection..."
-msgstr "刪除選取項目..."
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Delete rejects folder..."
-msgstr "刪除排除資料夾..."
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Develop"
-msgstr "編修"
-
 #: crates/greycard-slint/ui/panel/curve.slint
 msgid "CURVES"
 msgstr "曲線"
@@ -1101,6 +992,11 @@ msgstr "Web 2048"
 #: crates/greycard-slint/ui/panel/deliver.slint
 msgid "Replace"
 msgstr "取代"
+
+#. Export sheet: a heading over a group of rows
+#: crates/greycard-slint/ui/panel/deliver.slint
+msgid "Picture"
+msgstr "影像"
 
 #: crates/greycard-slint/ui/panel/deliver.slint
 msgid "Format"
@@ -1647,11 +1543,11 @@ msgstr "取樣色相"
 msgid "FILM"
 msgstr ""
 
-#. Film: the negative stock
+#. Film: the menu of negative stocks
 #: crates/greycard-slint/ui/panel/edit.slint
 #, fuzzy
-msgid "Negative"
-msgstr "相對"
+msgid "Film stock"
+msgstr "底片列"
 
 #. Film: the paper the negative is printed on
 #: crates/greycard-slint/ui/panel/edit.slint
@@ -1896,6 +1792,7 @@ msgstr "合併為焦點堆疊"
 msgid "Leave lightbox"
 msgstr "離開燈箱"
 
+#. Library's view switch: the frames alone on the canvas
 #: crates/greycard-slint/ui/panel/frame-menu.slint
 msgid "Lightbox"
 msgstr "燈箱"
@@ -1930,25 +1827,6 @@ msgstr[0] "調整 {n} 張相片的拍攝時間..."
 #: crates/greycard-slint/ui/panel/frame-menu.slint
 msgid "Shift capture time..."
 msgstr "調整拍攝時間..."
-
-#: crates/greycard-slint/ui/panel/frame-menu.slint
-msgid "Geotag from GPX..."
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/frame-menu.slint
-#, fuzzy
-msgid "Copy position"
-msgstr "拷貝設定"
-
-#: crates/greycard-slint/ui/panel/frame-menu.slint
-#, fuzzy
-msgid "Paste position"
-msgstr "位置"
-
-#: crates/greycard-slint/ui/panel/frame-menu.slint
-#, fuzzy
-msgid "Clear position"
-msgstr "清除偏移"
 
 #: crates/greycard-slint/ui/panel/frame-menu.slint
 msgid "Turn left"
@@ -1998,6 +1876,15 @@ msgid "All apps..."
 msgstr "所有應用程式..."
 
 #: crates/greycard-slint/ui/panel/frame-menu.slint
+msgid "Move {n} frame back to {}"
+msgid_plural "Move {n} frames back to {}"
+msgstr[0] "將 {n} 張相片移回 {}"
+
+#: crates/greycard-slint/ui/panel/frame-menu.slint
+msgid "Move back to {}"
+msgstr "移回 {}"
+
+#: crates/greycard-slint/ui/panel/frame-menu.slint
 #, fuzzy
 msgid "Move {n} frame to folder..."
 msgid_plural "Move {n} frames to folder..."
@@ -2016,116 +1903,6 @@ msgstr "{}到 {}..."
 #: crates/greycard-slint/ui/panel/frame-menu.slint
 msgid "All archives..."
 msgstr "所有封存..."
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-msgid "Track"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-#, fuzzy
-msgid "Choose files..."
-msgstr "選擇..."
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-#, fuzzy
-msgid "Camera time zone"
-msgstr "相機描述檔"
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-#, fuzzy
-msgid "Clock correction"
-msgstr "收藏集"
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-msgid "Correct from a photo of a clock"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-msgid "The frame of a clock"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-#, fuzzy
-msgid "The time the clock shows"
-msgstr "重新命名風格 {shown}"
-
-#. Sync sheet: set every frame to this value, or shift each by it
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-msgid "Set"
-msgstr "設為"
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-msgid ""
-"Choose the frame you took of a clock (a phone, the GPS logger's screen) and "
-"type the time it shows. Set puts the difference from the camera's clock in "
-"Clock correction."
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-msgid "Match within"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-#, fuzzy
-msgid "Replace existing positions"
-msgstr "取代現有風格"
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-#, fuzzy
-msgid "No track points in this part"
-msgstr "此影像中找不到天空"
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-msgid "The part of the track drawn"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-#, fuzzy
-msgid "Show the whole track"
-msgstr "顯示篩選列"
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-#, fuzzy
-msgid "Zoom to the frames"
-msgstr "移到垃圾桶"
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-#, fuzzy
-msgid "Geotag {n} frame"
-msgid_plural "Geotag {n} frames"
-msgstr[0] "堆疊 {n} 張相片"
-
-#: crates/greycard-slint/ui/panel/grid.slint
-msgid "{} and {n} other"
-msgid_plural "{} and {n} others"
-msgstr[0] "{} 和其他 {n} 張"
-
-#: crates/greycard-slint/ui/panel/grid.slint
-msgid "Export every queued set, in order"
-msgstr "依序匯出佇列中的每一組"
-
-#: crates/greycard-slint/ui/panel/grid.slint
-msgid "{n} frame"
-msgid_plural "{n} frames"
-msgstr[0] "{n} 張相片"
-
-#. Grid header: 'by capture time', after the frame count
-#: crates/greycard-slint/ui/panel/grid.slint
-msgid "by {}"
-msgstr "依{}"
-
-#: crates/greycard-slint/ui/panel/grid.slint
-msgid "Tile size"
-msgstr "圖塊大小"
-
-#: crates/greycard-slint/ui/panel/grid.slint
-msgid "Rejects"
-msgstr "排除的相片"
-
-#: crates/greycard-slint/ui/panel/grid.slint
-msgid "{n} reject"
-msgid_plural "{n} rejects"
-msgstr[0] "{n} 張排除的相片"
 
 #. Spoken by a screen reader: a folder tile
 #: crates/greycard-slint/ui/panel/grid.slint
@@ -2151,6 +1928,20 @@ msgstr "格點捲軸"
 #: crates/greycard-slint/ui/panel/grid.slint
 msgid "Close lightbox"
 msgstr "關閉燈箱"
+
+#: crates/greycard-slint/ui/panel/grid.slint
+msgid "{} and {n} other"
+msgid_plural "{} and {n} others"
+msgstr[0] "{} 和其他 {n} 張"
+
+#: crates/greycard-slint/ui/panel/grid.slint
+msgid "{n} frame"
+msgid_plural "{n} frames"
+msgstr[0] "{n} 張相片"
+
+#: crates/greycard-slint/ui/panel/grid.slint
+msgid "Tile size"
+msgstr "圖塊大小"
 
 #: crates/greycard-slint/ui/panel/history.slint
 msgid "SNAPSHOTS"
@@ -2388,6 +2179,32 @@ msgstr "中心"
 #: crates/greycard-slint/ui/panel/lens.slint
 msgid "Pick hue"
 msgstr "取樣色相"
+
+#: crates/greycard-slint/ui/panel/library-bar.slint
+msgid "Export every queued set, in order"
+msgstr "依序匯出佇列中的每一組"
+
+#: crates/greycard-slint/ui/panel/library-bar.slint
+msgid "Rejects"
+msgstr "排除的相片"
+
+#: crates/greycard-slint/ui/panel/library-bar.slint
+msgid "{n} reject"
+msgid_plural "{n} rejects"
+msgstr[0] "{n} 張排除的相片"
+
+#: crates/greycard-slint/ui/panel/library-bar.slint
+msgid "No rejects to move"
+msgstr "沒有要移動的排除相片"
+
+#: crates/greycard-slint/ui/panel/library-bar.slint
+msgid "Move {n} reject..."
+msgid_plural "Move {n} rejects..."
+msgstr[0] "移動 {n} 張排除的相片..."
+
+#: crates/greycard-slint/ui/panel/library-bar.slint
+msgid "Delete rejects folder..."
+msgstr "刪除排除資料夾..."
 
 #. Lightroom import sheet: the button that unfolds the report
 #: crates/greycard-slint/ui/panel/lightroom-sheet.slint
@@ -3092,6 +2909,17 @@ msgstr "選取範圍"
 msgid "Press a key"
 msgstr "請按一個鍵"
 
+#. Settings: where a double-click on a photo in Library opens it
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Double-click opens"
+msgstr ""
+
+#. Settings: the view Library comes back to from another module
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+#, fuzzy
+msgid "Back to Library"
+msgstr "圖庫"
+
 #. Sidecars: the move row's count
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "{n} sidecar"
@@ -3258,15 +3086,6 @@ msgstr "指定的資料夾"
 msgid "Last folder"
 msgstr "上次的資料夾"
 
-#. Library: the view a launch opens on, Loupe or Library
-#: crates/greycard-slint/ui/panel/settings-sheet.slint
-msgid "Start view"
-msgstr "啟動檢視"
-
-#: crates/greycard-slint/ui/panel/settings-sheet.slint
-msgid "Loupe"
-msgstr "放大檢視"
-
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "GRID"
 msgstr ""
@@ -3282,6 +3101,43 @@ msgstr "格子大小"
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Resize with the wheel"
 msgstr "用滑鼠滾輪調整大小"
+
+#. Settings: where a double-click opens a photo
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Develop"
+msgstr "編修"
+
+#. Settings: where a double-click opens a photo
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Loupe"
+msgstr "放大檢視"
+
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Alt (Option on a Mac) and a double-click open it in Develop"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Alt (Option on a Mac) and a double-click open it in the Loupe"
+msgstr ""
+
+#. Settings: the view Library comes back to
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Grid"
+msgstr ""
+
+#. Settings: the view Library comes back to
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+#, fuzzy
+msgid "Last view"
+msgstr "啟動檢視"
+
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "CULLING"
+msgstr "挑片"
+
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Move on after a rating, flag or label"
+msgstr "評星等、加旗標或色標後跳到下一張"
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "SIDECARS"
@@ -3576,6 +3432,11 @@ msgstr "底片列捲軸"
 
 #. Sync sheet: set every frame to this value, or shift each by it
 #: crates/greycard-slint/ui/panel/sync-sheet.slint
+msgid "Set"
+msgstr "設為"
+
+#. Sync sheet: set every frame to this value, or shift each by it
+#: crates/greycard-slint/ui/panel/sync-sheet.slint
 msgid "Shift"
 msgstr "偏移"
 
@@ -3687,6 +3548,31 @@ msgstr "使用者指南"
 msgid "Report a problem..."
 msgstr "回報問題..."
 
+#. Library's right panel: how the Loupe and Compare show the frames
+#: crates/greycard-slint/ui/panel/view-section.slint
+msgid "VIEW"
+msgstr ""
+
+#. VIEW's picture: the camera's own JPEG; the frame as greycard develops it
+#: crates/greycard-slint/ui/panel/view-section.slint
+msgid "Camera JPEG"
+msgstr "相機 JPEG"
+
+#. VIEW's picture: the camera's own JPEG; the frame as greycard develops it
+#: crates/greycard-slint/ui/panel/view-section.slint
+msgid "Developed"
+msgstr "已處理"
+
+#. VIEW: how many frames Compare shows side by side
+#: crates/greycard-slint/ui/panel/view-section.slint
+msgid "Side by side"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/view-section.slint
+#, fuzzy
+msgid "Pin this photo on the left"
+msgstr "將此相片設為"
+
 #. The word over the stand-in picture while the frame develops
 #: crates/greycard-slint/ui/panel/viewport.slint
 msgid "camera preview"
@@ -3696,9 +3582,9 @@ msgstr "相機預覽"
 msgid "Soft proof on (S turns it off)"
 msgstr "螢幕校樣已開啟（按 S 關閉）"
 
-#. Compare view: on the frame kept on the left
+#. Compare view: on the photo pinned on the left
 #: crates/greycard-slint/ui/panel/viewport.slint
-msgid "Kept"
+msgid "Pinned"
 msgstr ""
 
 #. People mask: the button over the picture that takes everyone in it
@@ -3839,6 +3725,11 @@ msgstr "堆疊，共 {} 張"
 #: crates/greycard-slint/ui/widgets/thumb-chrome.slint
 msgid "Version {}"
 msgstr "版本 {}"
+
+#. Library's view switch: two to four frames side by side
+#: crates/greycard-slint/ui/widgets/view-switch.slint
+msgid "Compare"
+msgstr "比較"
 
 #: crates/greycard-ui/src/adapter.rs
 msgid "Vulkan or DX12"
@@ -4246,6 +4137,11 @@ msgid "reading {}"
 msgstr "正在讀取 {}"
 
 #: crates/greycard-ui/src/import.rs
+#, fuzzy
+msgid "the date sequence counter could not be read or saved"
+msgstr "無法開始刪除；未刪除任何內容"
+
+#: crates/greycard-ui/src/import.rs
 msgid "import stopped: {done} of {n} frame imported"
 msgid_plural "import stopped: {done} of {n} frames imported"
 msgstr[0] "匯入已停止：已匯入 {n} 張相片中的 {done} 張"
@@ -4507,13 +4403,13 @@ msgid "In the grid, the frame above or below (with Shift, added)"
 msgstr "在格點中，上方或下方的相片（按住 Shift 則加入）"
 
 #: crates/greycard-ui/src/keys.rs
-msgid "In Cull, swap the frame kept on the left with the one beside it"
+msgid "In Compare, swap the pinned photo with the one beside it"
 msgstr ""
 
 #: crates/greycard-ui/src/keys.rs
 msgid ""
-"In Cull, keep the frame beside the left one in its place, and bring in the "
-"next"
+"In Compare, pin the photo on the right in place of the left one, and bring "
+"in the next"
 msgstr ""
 
 #: crates/greycard-ui/src/keys.rs
@@ -4546,7 +4442,7 @@ msgid "Develop: the Loupe with the edit panel"
 msgstr "編修：附編輯面板的放大檢視"
 
 #: crates/greycard-ui/src/keys.rs
-msgid "Library, as it was left: the grid or Cull"
+msgid "Library, as it was left: the grid, the Loupe, or Compare"
 msgstr ""
 
 #: crates/greycard-ui/src/keys.rs
@@ -4568,11 +4464,14 @@ msgid "In the lightbox, the rating, flag, and label on the tiles, or not"
 msgstr "在燈箱中，顯示或隱藏圖塊上的星等、旗標和色標"
 
 #: crates/greycard-ui/src/keys.rs
-msgid "In Cull, compare two or four frames"
+#, fuzzy
+msgid "In Compare, two or four frames side by side"
 msgstr "在挑片中，比較兩張或四張相片"
 
 #: crates/greycard-ui/src/keys.rs
-msgid "Open the frame chosen in the grid or the lightbox; from Cull, Develop"
+#, fuzzy
+msgid ""
+"Open the frame chosen in the grid or the lightbox; from the Loupe, Develop"
 msgstr "開啟在格點或燈箱中選取的相片；在挑片中則進入編修"
 
 #: crates/greycard-ui/src/keys.rs
@@ -4684,21 +4583,6 @@ msgid "New version of the frame"
 msgstr "為相片新增版本"
 
 #: crates/greycard-ui/src/keys.rs
-#, fuzzy
-msgid "Copy the position of the frame on screen"
-msgstr "完成目前相片後停止匯出..."
-
-#: crates/greycard-ui/src/keys.rs
-#, fuzzy
-msgid "Paste the position onto the selected frames"
-msgstr "將設定貼至所選相片"
-
-#: crates/greycard-ui/src/keys.rs
-#, fuzzy
-msgid "Geotag the selected frames from a GPX track"
-msgstr "刪除所選相片（需確認）"
-
-#: crates/greycard-ui/src/keys.rs
 msgid "Delete the selected frames, after a confirmation"
 msgstr "刪除所選相片（需確認）"
 
@@ -4720,7 +4604,7 @@ msgstr "裁切，及「完成」"
 
 #: crates/greycard-ui/src/keys.rs
 msgid ""
-"In Cull, keep the open frame on the left while comparing two, and let it go"
+"In Library, Compare with the open photo pinned; in Compare, unpin or pin it"
 msgstr ""
 
 #: crates/greycard-ui/src/keys.rs
@@ -4760,7 +4644,6 @@ msgstr "筆刷羽化，減少和增加"
 msgid "Brush opacity, less and more"
 msgstr "筆刷不透明度，降低和提高"
 
-#. Keys sheet: V outside Cull
 #: crates/greycard-ui/src/keys.rs
 msgid "In Develop, black and white on and off"
 msgstr ""
@@ -4782,6 +4665,10 @@ msgstr "裁切時，轉動黃金螺旋或三角形"
 #: crates/greycard-ui/src/keys.rs
 msgid "Show the frame as it was, and back"
 msgstr "顯示相片原來的樣子，再按一次返回"
+
+#: crates/greycard-ui/src/keys.rs
+msgid "In Compare, open the pinned photo or the one beside it"
+msgstr ""
 
 #: crates/greycard-ui/src/keys.rs
 #, fuzzy
@@ -6526,7 +6413,7 @@ msgstr "參考線需要兩條不同的線"
 
 #: crates/greycard-ui/src/panel/cull.rs
 #, fuzzy
-msgid "{name} kept on the left"
+msgid "{name} pinned on the left"
 msgstr "{name} 不在清單中。"
 
 #: crates/greycard-ui/src/panel/cull.rs
@@ -7363,189 +7250,6 @@ msgstr "已將篩選條件儲存為 {name}"
 #, fuzzy
 msgid "deleted the saved filter {name}"
 msgstr "已刪除版本 {name}"
-
-#: crates/greycard-ui/src/panel/geotag.rs
-#, fuzzy
-msgid "{n} m"
-msgstr "{n} 張相片"
-
-#: crates/greycard-ui/src/panel/geotag.rs
-#, fuzzy
-msgid "{n} km"
-msgstr "{n} 張相片"
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "As the camera recorded it"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-#, fuzzy
-msgid "This computer's"
-msgstr "本相機"
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "1 hour"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-#, fuzzy
-msgid "{n} min"
-msgstr "{n} 個區段"
-
-#: crates/greycard-ui/src/panel/geotag.rs
-#, fuzzy
-msgid "{n} s from a point"
-msgstr "{n} 張相片將放入其中"
-
-#: crates/greycard-ui/src/panel/geotag.rs
-#, fuzzy
-msgid "{n} min from a point"
-msgstr "{n} 張相片將放入其中"
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "Geotag {} from GPX"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-#, fuzzy
-msgid "Geotag {n} frame from GPX"
-msgid_plural "Geotag {n} frames from GPX"
-msgstr[0] "從 {} 移出 {n} 張相片"
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "{n} frame says no zone and is read at this computer's."
-msgid_plural "{n} frames say no zone and are read at this computer's."
-msgstr[0] ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid ""
-"The frames' cameras said more than one zone: {zones}. The sheet opens on the "
-"first; \"As the camera recorded it\" reads each frame in its own."
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "{n} frame says its camera's clock was at {zone}, not the zone chosen."
-msgid_plural ""
-"{n} frames say their camera's clock was at {zone}, not the zone chosen."
-msgstr[0] ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "Choose a GPX track to match the frames to."
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-#: crates/greycard-ui/src/panel/time_shift.rs
-msgid "Type the difference as +1:00:00 or -0:05:00, or as 1h, 5m, -30s"
-msgstr "依 +1:00:00 或 -0:05:00 的格式輸入差值，或輸入 1h、5m、-30s"
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid ""
-"{n} of {m} frames match. {k} are outside the track and stay as they are."
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid ""
-"{matched}\n"
-"{n} of the matches already have a position and keep it."
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid ""
-"{matched}\n"
-"{n} of the matches already have a position, which will be replaced."
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "{n} match left out by hand stays as it is."
-msgid_plural "{n} matches left out by hand stay as they are."
-msgstr[0] ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "{n} replaced position moves more than {d}; its line is marked !"
-msgid_plural ""
-"{n} replaced positions move more than {d}; their lines are marked !"
-msgstr[0] ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "{gap}; moves its position {d}"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "{gap}; replaces its position"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "has a position {d} from the track's"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-#, fuzzy
-msgid "has a position"
-msgstr "位置"
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "left out; click to put back"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-#, fuzzy
-msgid "no point within {t}"
-msgstr "{} 中沒有相片"
-
-#: crates/greycard-ui/src/panel/geotag.rs
-#, fuzzy
-msgid "no capture time"
-msgstr "拍攝時間"
-
-#: crates/greycard-ui/src/panel/geotag.rs
-#, fuzzy
-msgid "{name} has no capture time to set the clock by"
-msgstr "{name}：拍攝時間已調整"
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "Type the time the clock shows, as 14:05:20"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "Clock correction set to {field}"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "Choose GPX tracks"
-msgstr ""
-
-#. The file chooser's filter name for GPX files
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "GPX tracks"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-#, fuzzy
-msgid "{name} would not read: {e}"
-msgstr "無法建立 {}（{e}）"
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "{names}, {n} point, {span}"
-msgid_plural "{names}, {n} points, {span}"
-msgstr[0] ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-#, fuzzy
-msgid "Geotagged {n} frame"
-msgid_plural "Geotagged {n} frames"
-msgstr[0] "已匯入 {n} 張相片"
-
-#: crates/greycard-ui/src/panel/geotag.rs
-#, fuzzy
-msgid "Replaced the position on {n} frame"
-msgid_plural "Replaced the position on {n} frames"
-msgstr[0] "已將 {what}貼至 {n} 張相片"
-
-#: crates/greycard-ui/src/panel/geotag.rs
-#, fuzzy
-msgid "Kept the image's position on {n} frame"
-msgid_plural "Kept the image's position on {n} frames"
-msgstr[0] "調整 {n} 張相片的拍攝時間"
 
 #. History: the raw handed to another app by Edit in
 #: crates/greycard-ui/src/panel/history.rs
@@ -8681,32 +8385,6 @@ msgid "looking for this person: {looked} of {n} picture looked at"
 msgid_plural "looking for this person: {looked} of {n} pictures looked at"
 msgstr[0] "正在尋找此人物：已檢視 {n} 張相片中的 {looked} 張"
 
-#: crates/greycard-ui/src/panel/position.rs
-#, fuzzy
-msgid "Position of {name} copied"
-msgstr "開啟 {name} 的操作"
-
-#: crates/greycard-ui/src/panel/position.rs
-#, fuzzy
-msgid "Position copied"
-msgstr "位置"
-
-#: crates/greycard-ui/src/panel/position.rs
-#, fuzzy
-msgid "{name} has no position to copy"
-msgstr "{name} 沒有可比較的版本"
-
-#: crates/greycard-ui/src/panel/position.rs
-#, fuzzy
-msgid "No position to copy"
-msgstr "沒有要拷貝的內容。"
-
-#: crates/greycard-ui/src/panel/position.rs
-#, fuzzy
-msgid "Position of {name} pasted on {n} frame"
-msgid_plural "Position of {name} pasted on {n} frames"
-msgstr[0] "{name} 已套用到 {n} 張相片"
-
 #. Fills {place} in 'Moved N sidecars {place}'
 #: crates/greycard-ui/src/panel/prefs.rs
 msgid "beside their raws"
@@ -9317,6 +8995,10 @@ msgid "{}: taken {camera} by its camera's clock, {} now (shifted {}){others}"
 msgstr "{}：依其相機的時鐘拍攝於 {camera}，現為 {}（偏移 {}）{others}"
 
 #: crates/greycard-ui/src/panel/time_shift.rs
+msgid "Type the difference as +1:00:00 or -0:05:00, or as 1h, 5m, -30s"
+msgstr "依 +1:00:00 或 -0:05:00 的格式輸入差值，或輸入 1h、5m、-30s"
+
+#: crates/greycard-ui/src/panel/time_shift.rs
 msgid "{} has no capture time to set from: shift it by a difference instead"
 msgstr "{} 沒有可作為依據的拍攝時間：請改為依差值偏移"
 
@@ -9864,11 +9546,6 @@ msgid "the time shift"
 msgstr "時間調整"
 
 #: crates/greycard-ui/src/rows.rs
-#, fuzzy
-msgid "the position"
-msgstr "位置"
-
-#: crates/greycard-ui/src/rows.rs
 msgid "the turn"
 msgstr "轉向"
 
@@ -9938,12 +9615,6 @@ msgstr[0] ""
 msgid "{n} time shift"
 msgid_plural "{n} time shifts"
 msgstr[0] "{n} 次時間調整"
-
-#: crates/greycard-ui/src/rows.rs
-#, fuzzy
-msgid "{n} position"
-msgid_plural "{n} positions"
-msgstr[0] "{n} 個區段"
 
 #: crates/greycard-ui/src/rows.rs
 msgid "{n} turn"
@@ -10034,12 +9705,6 @@ msgid_plural "the time shift was not applied to them"
 msgstr[0] "未套用時間調整"
 
 #: crates/greycard-ui/src/rows.rs
-#, fuzzy
-msgid "the position was not applied to it"
-msgid_plural "the position was not applied to them"
-msgstr[0] "未套用貼上"
-
-#: crates/greycard-ui/src/rows.rs
 msgid "the turn was not applied to it"
 msgid_plural "the turn was not applied to them"
 msgstr[0] "未套用轉向"
@@ -10116,11 +9781,6 @@ msgstr ""
 #: crates/greycard-ui/src/sidebars.rs
 msgid "Info"
 msgstr ""
-
-#. Tool strip: Cull panel
-#: crates/greycard-ui/src/sidebars.rs
-msgid "Cull"
-msgstr "挑片"
 
 #: crates/greycard-ui/src/sidecars.rs
 msgid "its sidecar is from a newer greycard; update to save"
@@ -10293,17 +9953,6 @@ msgstr "拍攝時間 {}"
 msgid "Capture time as the camera set it"
 msgstr "相機設定的拍攝時間"
 
-#. The undo list's name for a position pasted or geotagged
-#: crates/greycard-ui/src/tags.rs
-#, fuzzy
-msgid "Position set"
-msgstr "位置"
-
-#: crates/greycard-ui/src/tags.rs
-#, fuzzy
-msgid "No position"
-msgstr "無變更"
-
 #: crates/greycard-ui/src/tags.rs
 msgid "No title"
 msgstr "無標題"
@@ -10429,6 +10078,56 @@ msgstr "正在檢查..."
 #: crates/greycard-ui/src/update.rs
 msgid "the release page is open in the browser: {url}"
 msgstr "已在瀏覽器中開啟發佈頁面：{url}"
+
+#, fuzzy
+#~ msgid "Negative"
+#~ msgstr "相對"
+
+#~ msgid "Camera JPEG pictures"
+#~ msgstr "相機 JPEG 影像"
+
+#~ msgid "Developed pictures"
+#~ msgstr "處理後的影像"
+
+#~ msgid ""
+#~ "1-5 stars · P pick · X reject · U unflag · 6-9 label · Space 1:1 · Enter "
+#~ "develops"
+#~ msgstr ""
+#~ "1-5 星 · P 留用 · X 排除 · U 取消旗標 · 6-9 色標 · Space 1:1 · Enter 編修"
+
+#~ msgid ""
+#~ "1-5 stars · P pick · X reject · U unflag · 6-9 label · Space 1:1 · V "
+#~ "compare · Enter develops"
+#~ msgstr ""
+#~ "1-5 星 · P 留用 · X 排除 · U 取消旗標 · 6-9 色標 · Space 1:1 · V 比較 · "
+#~ "Enter 編修"
+
+#~ msgid "Turn"
+#~ msgstr "轉向"
+
+#~ msgid "Left"
+#~ msgstr "向左"
+
+#~ msgid "Turn the frame left"
+#~ msgstr "將相片向左轉"
+
+#~ msgid "Right"
+#~ msgstr "向右"
+
+#~ msgid "Turn the frame right"
+#~ msgstr "將相片向右轉"
+
+#~ msgid "Show"
+#~ msgstr "顯示"
+
+#~ msgid "Delete selection..."
+#~ msgstr "刪除選取項目..."
+
+#~ msgid "by {}"
+#~ msgstr "依{}"
+
+#~ msgid "Cull"
+#~ msgstr "挑片"
 
 #~ msgid "Full screen"
 #~ msgstr "全螢幕"

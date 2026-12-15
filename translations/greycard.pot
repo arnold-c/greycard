@@ -837,113 +837,6 @@ msgstr ""
 msgid "Reset all"
 msgstr ""
 
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "CULLING"
-msgstr ""
-
-#. Culling section: the row that picks which picture is shown
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Picture"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Camera JPEG"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Camera JPEG pictures"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Developed"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Developed pictures"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid ""
-"1-5 stars · P pick · X reject · U unflag · 6-9 label · Space 1:1 · Enter "
-"develops"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid ""
-"1-5 stars · P pick · X reject · U unflag · 6-9 label · Space 1:1 · V "
-"compare · Enter develops"
-msgstr ""
-
-#. Culling section: the row with the Left and Right buttons
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Turn"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Left"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Turn the frame left"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Right"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Turn the frame right"
-msgstr ""
-
-#. Culling section: the row with the filter bar's toggle
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Show"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Compare"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Keep this frame on the left"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Move on after a rating, flag or label"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "No rejects to move"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Move {n} reject..."
-msgid_plural "Move {n} rejects..."
-msgstr[0] ""
-msgstr[1] ""
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Move {n} frame back to {}"
-msgid_plural "Move {n} frames back to {}"
-msgstr[0] ""
-msgstr[1] ""
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Move back to {}"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Delete selection..."
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Delete rejects folder..."
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/cull.slint
-msgid "Develop"
-msgstr ""
-
 #: crates/greycard-slint/ui/panel/curve.slint
 msgid "CURVES"
 msgstr ""
@@ -1093,6 +986,11 @@ msgstr ""
 #. Over a preset of that name, in any case.
 #: crates/greycard-slint/ui/panel/deliver.slint
 msgid "Replace"
+msgstr ""
+
+#. Export sheet: a heading over a group of rows
+#: crates/greycard-slint/ui/panel/deliver.slint
+msgid "Picture"
 msgstr ""
 
 #: crates/greycard-slint/ui/panel/deliver.slint
@@ -1630,9 +1528,9 @@ msgstr ""
 msgid "FILM"
 msgstr ""
 
-#. Film: the negative stock
+#. Film: the menu of negative stocks
 #: crates/greycard-slint/ui/panel/edit.slint
-msgid "Negative"
+msgid "Film stock"
 msgstr ""
 
 #. Film: the paper the negative is printed on
@@ -1873,6 +1771,7 @@ msgstr ""
 msgid "Leave lightbox"
 msgstr ""
 
+#. Library's view switch: the frames alone on the canvas
 #: crates/greycard-slint/ui/panel/frame-menu.slint
 msgid "Lightbox"
 msgstr ""
@@ -1908,22 +1807,6 @@ msgstr[1] ""
 
 #: crates/greycard-slint/ui/panel/frame-menu.slint
 msgid "Shift capture time..."
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/frame-menu.slint
-msgid "Geotag from GPX..."
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/frame-menu.slint
-msgid "Copy position"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/frame-menu.slint
-msgid "Paste position"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/frame-menu.slint
-msgid "Clear position"
 msgstr ""
 
 #: crates/greycard-slint/ui/panel/frame-menu.slint
@@ -1975,6 +1858,16 @@ msgid "All apps..."
 msgstr ""
 
 #: crates/greycard-slint/ui/panel/frame-menu.slint
+msgid "Move {n} frame back to {}"
+msgid_plural "Move {n} frames back to {}"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/greycard-slint/ui/panel/frame-menu.slint
+msgid "Move back to {}"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/frame-menu.slint
 msgid "Move {n} frame to folder..."
 msgid_plural "Move {n} frames to folder..."
 msgstr[0] ""
@@ -1992,111 +1885,6 @@ msgstr ""
 #: crates/greycard-slint/ui/panel/frame-menu.slint
 msgid "All archives..."
 msgstr ""
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-msgid "Track"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-msgid "Choose files..."
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-msgid "Camera time zone"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-msgid "Clock correction"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-msgid "Correct from a photo of a clock"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-msgid "The frame of a clock"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-msgid "The time the clock shows"
-msgstr ""
-
-#. Sync sheet: set every frame to this value, or shift each by it
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-msgid "Set"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-msgid ""
-"Choose the frame you took of a clock (a phone, the GPS logger's screen) and "
-"type the time it shows. Set puts the difference from the camera's clock in "
-"Clock correction."
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-msgid "Match within"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-msgid "Replace existing positions"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-msgid "No track points in this part"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-msgid "The part of the track drawn"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-msgid "Show the whole track"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-msgid "Zoom to the frames"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/geotag-sheet.slint
-msgid "Geotag {n} frame"
-msgid_plural "Geotag {n} frames"
-msgstr[0] ""
-msgstr[1] ""
-
-#: crates/greycard-slint/ui/panel/grid.slint
-msgid "{} and {n} other"
-msgid_plural "{} and {n} others"
-msgstr[0] ""
-msgstr[1] ""
-
-#: crates/greycard-slint/ui/panel/grid.slint
-msgid "Export every queued set, in order"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/grid.slint
-msgid "{n} frame"
-msgid_plural "{n} frames"
-msgstr[0] ""
-msgstr[1] ""
-
-#. Grid header: 'by capture time', after the frame count
-#: crates/greycard-slint/ui/panel/grid.slint
-msgid "by {}"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/grid.slint
-msgid "Tile size"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/grid.slint
-msgid "Rejects"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/grid.slint
-msgid "{n} reject"
-msgid_plural "{n} rejects"
-msgstr[0] ""
-msgstr[1] ""
 
 #. Spoken by a screen reader: a folder tile
 #: crates/greycard-slint/ui/panel/grid.slint
@@ -2121,6 +1909,22 @@ msgstr ""
 #. language.
 #: crates/greycard-slint/ui/panel/grid.slint
 msgid "Close lightbox"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/grid.slint
+msgid "{} and {n} other"
+msgid_plural "{} and {n} others"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/greycard-slint/ui/panel/grid.slint
+msgid "{n} frame"
+msgid_plural "{n} frames"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/greycard-slint/ui/panel/grid.slint
+msgid "Tile size"
 msgstr ""
 
 #: crates/greycard-slint/ui/panel/history.slint
@@ -2355,6 +2159,34 @@ msgstr ""
 #. Defringe: the dropper that reads the hue off the picture
 #: crates/greycard-slint/ui/panel/lens.slint
 msgid "Pick hue"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/library-bar.slint
+msgid "Export every queued set, in order"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/library-bar.slint
+msgid "Rejects"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/library-bar.slint
+msgid "{n} reject"
+msgid_plural "{n} rejects"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/greycard-slint/ui/panel/library-bar.slint
+msgid "No rejects to move"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/library-bar.slint
+msgid "Move {n} reject..."
+msgid_plural "Move {n} rejects..."
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/greycard-slint/ui/panel/library-bar.slint
+msgid "Delete rejects folder..."
 msgstr ""
 
 #. Lightroom import sheet: the button that unfolds the report
@@ -3049,6 +2881,16 @@ msgstr ""
 msgid "Press a key"
 msgstr ""
 
+#. Settings: where a double-click on a photo in Library opens it
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Double-click opens"
+msgstr ""
+
+#. Settings: the view Library comes back to from another module
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Back to Library"
+msgstr ""
+
 #. Sidecars: the move row's count
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "{n} sidecar"
@@ -3215,15 +3057,6 @@ msgstr ""
 msgid "Last folder"
 msgstr ""
 
-#. Library: the view a launch opens on, Loupe or Library
-#: crates/greycard-slint/ui/panel/settings-sheet.slint
-msgid "Start view"
-msgstr ""
-
-#: crates/greycard-slint/ui/panel/settings-sheet.slint
-msgid "Loupe"
-msgstr ""
-
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "GRID"
 msgstr ""
@@ -3238,6 +3071,42 @@ msgstr ""
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Resize with the wheel"
+msgstr ""
+
+#. Settings: where a double-click opens a photo
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Develop"
+msgstr ""
+
+#. Settings: where a double-click opens a photo
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Loupe"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Alt (Option on a Mac) and a double-click open it in Develop"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Alt (Option on a Mac) and a double-click open it in the Loupe"
+msgstr ""
+
+#. Settings: the view Library comes back to
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Grid"
+msgstr ""
+
+#. Settings: the view Library comes back to
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Last view"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "CULLING"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Move on after a rating, flag or label"
 msgstr ""
 
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
@@ -3527,6 +3396,11 @@ msgstr ""
 
 #. Sync sheet: set every frame to this value, or shift each by it
 #: crates/greycard-slint/ui/panel/sync-sheet.slint
+msgid "Set"
+msgstr ""
+
+#. Sync sheet: set every frame to this value, or shift each by it
+#: crates/greycard-slint/ui/panel/sync-sheet.slint
 msgid "Shift"
 msgstr ""
 
@@ -3634,6 +3508,30 @@ msgstr ""
 msgid "Report a problem..."
 msgstr ""
 
+#. Library's right panel: how the Loupe and Compare show the frames
+#: crates/greycard-slint/ui/panel/view-section.slint
+msgid "VIEW"
+msgstr ""
+
+#. VIEW's picture: the camera's own JPEG; the frame as greycard develops it
+#: crates/greycard-slint/ui/panel/view-section.slint
+msgid "Camera JPEG"
+msgstr ""
+
+#. VIEW's picture: the camera's own JPEG; the frame as greycard develops it
+#: crates/greycard-slint/ui/panel/view-section.slint
+msgid "Developed"
+msgstr ""
+
+#. VIEW: how many frames Compare shows side by side
+#: crates/greycard-slint/ui/panel/view-section.slint
+msgid "Side by side"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/view-section.slint
+msgid "Pin this photo on the left"
+msgstr ""
+
 #. The word over the stand-in picture while the frame develops
 #: crates/greycard-slint/ui/panel/viewport.slint
 msgid "camera preview"
@@ -3643,9 +3541,9 @@ msgstr ""
 msgid "Soft proof on (S turns it off)"
 msgstr ""
 
-#. Compare view: on the frame kept on the left
+#. Compare view: on the photo pinned on the left
 #: crates/greycard-slint/ui/panel/viewport.slint
-msgid "Kept"
+msgid "Pinned"
 msgstr ""
 
 #. People mask: the button over the picture that takes everyone in it
@@ -3779,6 +3677,11 @@ msgstr ""
 #. Spoken by a screen reader: a thumbnail's version badge
 #: crates/greycard-slint/ui/widgets/thumb-chrome.slint
 msgid "Version {}"
+msgstr ""
+
+#. Library's view switch: two to four frames side by side
+#: crates/greycard-slint/ui/widgets/view-switch.slint
+msgid "Compare"
 msgstr ""
 
 #: crates/greycard-ui/src/adapter.rs
@@ -4186,6 +4089,10 @@ msgid "reading {}"
 msgstr ""
 
 #: crates/greycard-ui/src/import.rs
+msgid "the date sequence counter could not be read or saved"
+msgstr ""
+
+#: crates/greycard-ui/src/import.rs
 msgid "import stopped: {done} of {n} frame imported"
 msgid_plural "import stopped: {done} of {n} frames imported"
 msgstr[0] ""
@@ -4444,13 +4351,13 @@ msgid "In the grid, the frame above or below (with Shift, added)"
 msgstr ""
 
 #: crates/greycard-ui/src/keys.rs
-msgid "In Cull, swap the frame kept on the left with the one beside it"
+msgid "In Compare, swap the pinned photo with the one beside it"
 msgstr ""
 
 #: crates/greycard-ui/src/keys.rs
 msgid ""
-"In Cull, keep the frame beside the left one in its place, and bring in the "
-"next"
+"In Compare, pin the photo on the right in place of the left one, and bring "
+"in the next"
 msgstr ""
 
 #: crates/greycard-ui/src/keys.rs
@@ -4483,7 +4390,7 @@ msgid "Develop: the Loupe with the edit panel"
 msgstr ""
 
 #: crates/greycard-ui/src/keys.rs
-msgid "Library, as it was left: the grid or Cull"
+msgid "Library, as it was left: the grid, the Loupe, or Compare"
 msgstr ""
 
 #: crates/greycard-ui/src/keys.rs
@@ -4503,11 +4410,12 @@ msgid "In the lightbox, the rating, flag, and label on the tiles, or not"
 msgstr ""
 
 #: crates/greycard-ui/src/keys.rs
-msgid "In Cull, compare two or four frames"
+msgid "In Compare, two or four frames side by side"
 msgstr ""
 
 #: crates/greycard-ui/src/keys.rs
-msgid "Open the frame chosen in the grid or the lightbox; from Cull, Develop"
+msgid ""
+"Open the frame chosen in the grid or the lightbox; from the Loupe, Develop"
 msgstr ""
 
 #: crates/greycard-ui/src/keys.rs
@@ -4616,18 +4524,6 @@ msgid "New version of the frame"
 msgstr ""
 
 #: crates/greycard-ui/src/keys.rs
-msgid "Copy the position of the frame on screen"
-msgstr ""
-
-#: crates/greycard-ui/src/keys.rs
-msgid "Paste the position onto the selected frames"
-msgstr ""
-
-#: crates/greycard-ui/src/keys.rs
-msgid "Geotag the selected frames from a GPX track"
-msgstr ""
-
-#: crates/greycard-ui/src/keys.rs
 msgid "Delete the selected frames, after a confirmation"
 msgstr ""
 
@@ -4649,7 +4545,7 @@ msgstr ""
 
 #: crates/greycard-ui/src/keys.rs
 msgid ""
-"In Cull, keep the open frame on the left while comparing two, and let it go"
+"In Library, Compare with the open photo pinned; in Compare, unpin or pin it"
 msgstr ""
 
 #: crates/greycard-ui/src/keys.rs
@@ -4689,7 +4585,6 @@ msgstr ""
 msgid "Brush opacity, less and more"
 msgstr ""
 
-#. Keys sheet: V outside Cull
 #: crates/greycard-ui/src/keys.rs
 msgid "In Develop, black and white on and off"
 msgstr ""
@@ -4710,6 +4605,10 @@ msgstr ""
 
 #: crates/greycard-ui/src/keys.rs
 msgid "Show the frame as it was, and back"
+msgstr ""
+
+#: crates/greycard-ui/src/keys.rs
+msgid "In Compare, open the pinned photo or the one beside it"
 msgstr ""
 
 #: crates/greycard-ui/src/keys.rs
@@ -6470,7 +6369,7 @@ msgid "the guide needs two different lines"
 msgstr ""
 
 #: crates/greycard-ui/src/panel/cull.rs
-msgid "{name} kept on the left"
+msgid "{name} pinned on the left"
 msgstr ""
 
 #: crates/greycard-ui/src/panel/cull.rs
@@ -7314,183 +7213,6 @@ msgstr ""
 #: crates/greycard-ui/src/panel/filter_presets.rs
 msgid "deleted the saved filter {name}"
 msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "{n} m"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "{n} km"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "As the camera recorded it"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "This computer's"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "1 hour"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "{n} min"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "{n} s from a point"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "{n} min from a point"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "Geotag {} from GPX"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "Geotag {n} frame from GPX"
-msgid_plural "Geotag {n} frames from GPX"
-msgstr[0] ""
-msgstr[1] ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "{n} frame says no zone and is read at this computer's."
-msgid_plural "{n} frames say no zone and are read at this computer's."
-msgstr[0] ""
-msgstr[1] ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid ""
-"The frames' cameras said more than one zone: {zones}. The sheet opens on the "
-"first; \"As the camera recorded it\" reads each frame in its own."
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "{n} frame says its camera's clock was at {zone}, not the zone chosen."
-msgid_plural ""
-"{n} frames say their camera's clock was at {zone}, not the zone chosen."
-msgstr[0] ""
-msgstr[1] ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "Choose a GPX track to match the frames to."
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-#: crates/greycard-ui/src/panel/time_shift.rs
-msgid "Type the difference as +1:00:00 or -0:05:00, or as 1h, 5m, -30s"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid ""
-"{n} of {m} frames match. {k} are outside the track and stay as they are."
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid ""
-"{matched}\n"
-"{n} of the matches already have a position and keep it."
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid ""
-"{matched}\n"
-"{n} of the matches already have a position, which will be replaced."
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "{n} match left out by hand stays as it is."
-msgid_plural "{n} matches left out by hand stay as they are."
-msgstr[0] ""
-msgstr[1] ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "{n} replaced position moves more than {d}; its line is marked !"
-msgid_plural ""
-"{n} replaced positions move more than {d}; their lines are marked !"
-msgstr[0] ""
-msgstr[1] ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "{gap}; moves its position {d}"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "{gap}; replaces its position"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "has a position {d} from the track's"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "has a position"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "left out; click to put back"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "no point within {t}"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "no capture time"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "{name} has no capture time to set the clock by"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "Type the time the clock shows, as 14:05:20"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "Clock correction set to {field}"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "Choose GPX tracks"
-msgstr ""
-
-#. The file chooser's filter name for GPX files
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "GPX tracks"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "{name} would not read: {e}"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "{names}, {n} point, {span}"
-msgid_plural "{names}, {n} points, {span}"
-msgstr[0] ""
-msgstr[1] ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "Geotagged {n} frame"
-msgid_plural "Geotagged {n} frames"
-msgstr[0] ""
-msgstr[1] ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "Replaced the position on {n} frame"
-msgid_plural "Replaced the position on {n} frames"
-msgstr[0] ""
-msgstr[1] ""
-
-#: crates/greycard-ui/src/panel/geotag.rs
-msgid "Kept the image's position on {n} frame"
-msgid_plural "Kept the image's position on {n} frames"
-msgstr[0] ""
-msgstr[1] ""
 
 #. History: the raw handed to another app by Edit in
 #: crates/greycard-ui/src/panel/history.rs
@@ -8619,28 +8341,6 @@ msgid_plural "looking for this person: {looked} of {n} pictures looked at"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/greycard-ui/src/panel/position.rs
-msgid "Position of {name} copied"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/position.rs
-msgid "Position copied"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/position.rs
-msgid "{name} has no position to copy"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/position.rs
-msgid "No position to copy"
-msgstr ""
-
-#: crates/greycard-ui/src/panel/position.rs
-msgid "Position of {name} pasted on {n} frame"
-msgid_plural "Position of {name} pasted on {n} frames"
-msgstr[0] ""
-msgstr[1] ""
-
 #. Fills {place} in 'Moved N sidecars {place}'
 #: crates/greycard-ui/src/panel/prefs.rs
 msgid "beside their raws"
@@ -9258,6 +8958,10 @@ msgid "{}: taken {camera} by its camera's clock, {} now (shifted {}){others}"
 msgstr ""
 
 #: crates/greycard-ui/src/panel/time_shift.rs
+msgid "Type the difference as +1:00:00 or -0:05:00, or as 1h, 5m, -30s"
+msgstr ""
+
+#: crates/greycard-ui/src/panel/time_shift.rs
 msgid "{} has no capture time to set from: shift it by a difference instead"
 msgstr ""
 
@@ -9805,10 +9509,6 @@ msgid "the time shift"
 msgstr ""
 
 #: crates/greycard-ui/src/rows.rs
-msgid "the position"
-msgstr ""
-
-#: crates/greycard-ui/src/rows.rs
 msgid "the turn"
 msgstr ""
 
@@ -9883,12 +9583,6 @@ msgstr[1] ""
 #: crates/greycard-ui/src/rows.rs
 msgid "{n} time shift"
 msgid_plural "{n} time shifts"
-msgstr[0] ""
-msgstr[1] ""
-
-#: crates/greycard-ui/src/rows.rs
-msgid "{n} position"
-msgid_plural "{n} positions"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -9995,12 +9689,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: crates/greycard-ui/src/rows.rs
-msgid "the position was not applied to it"
-msgid_plural "the position was not applied to them"
-msgstr[0] ""
-msgstr[1] ""
-
-#: crates/greycard-ui/src/rows.rs
 msgid "the turn was not applied to it"
 msgid_plural "the turn was not applied to them"
 msgstr[0] ""
@@ -10085,11 +9773,6 @@ msgstr ""
 #. Tool strip: Info and Metadata sidebar
 #: crates/greycard-ui/src/sidebars.rs
 msgid "Info"
-msgstr ""
-
-#. Tool strip: Cull panel
-#: crates/greycard-ui/src/sidebars.rs
-msgid "Cull"
 msgstr ""
 
 #: crates/greycard-ui/src/sidecars.rs
@@ -10268,15 +9951,6 @@ msgstr ""
 
 #: crates/greycard-ui/src/tags.rs
 msgid "Capture time as the camera set it"
-msgstr ""
-
-#. The undo list's name for a position pasted or geotagged
-#: crates/greycard-ui/src/tags.rs
-msgid "Position set"
-msgstr ""
-
-#: crates/greycard-ui/src/tags.rs
-msgid "No position"
 msgstr ""
 
 #: crates/greycard-ui/src/tags.rs
