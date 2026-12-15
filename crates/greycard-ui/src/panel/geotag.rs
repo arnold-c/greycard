@@ -933,7 +933,11 @@ fn axis_end_words(ms: i64) -> String {
 
 /// Set, beside the clock photo: the clock correction that takes the
 /// frame chosen to the time its clock shows, put in the correction's
-/// field and the preview made again; or why not, under the row.
+/// field and the preview made again; or why not, under the row. The
+/// clock is read in the zone the sheet falls back on (the one chosen,
+/// or this computer's under "As the camera recorded it"), and the
+/// frame in the zone the sheet reads it in, its camera's own there:
+/// the gap between the two is the zones', not the clock's.
 pub(crate) fn clock_set(st: &mut State, app: &App) {
     let Some(asked) = st.sheets.position.geotag.as_ref() else {
         return;
@@ -950,17 +954,34 @@ pub(crate) fn clock_set(st: &mut State, app: &App) {
             "{name} has no capture time to set the clock by",
             name = frame.name.clone()
         ),
-        Some(taken) => match geotag::correction_from_clock(taken, &shown) {
-            None => tr!("Type the time the clock shows, as 14:05:20"),
-            Some(c) => {
-                let field = crate::panel::time_shift::field(c);
-                app.set_geotag_correction(field.clone().into());
-                tr!("Clock correction set to {field}", field = field)
-            }
-        },
+        Some(taken) => {
+            let (zone, fixed) = zone_of(app);
+            let fallback = |local| fixed.unwrap_or_else(|| local_offset(local));
+            let seen = Frame {
+                taken: Some(taken),
+                zone: frame.zone,
+                has_position: false,
+            };
+            let ahead = geotag::zone_at(zone, &seen, taken, fallback) - fallback(taken);
+            clock_words(app, taken, &shown, ahead)
+        }
     };
     app.set_geotag_clock_said(said.into());
     show(st, app);
+}
+
+/// What Set says of the clock's time `shown` against a frame taken at
+/// `taken`, its camera's zone `ahead` seconds east of the clock's,
+/// putting the correction in its field when it reads.
+fn clock_words(app: &App, taken: i64, shown: &str, ahead: i64) -> String {
+    match geotag::correction_from_clock(taken, shown, ahead) {
+        None => tr!("Type the time the clock shows, as 14:05:20"),
+        Some(c) => {
+            let field = crate::panel::time_shift::field(c);
+            app.set_geotag_correction(field.clone().into());
+            tr!("Clock correction set to {field}", field = field)
+        }
+    }
 }
 
 /// Choose files...: the GPX files picked read on a thread of their own,
@@ -2128,6 +2149,35 @@ mod tests {
             Some(130),
             "the field as it was"
         );
+    }
+
+    /// Under "As the camera recorded it" the clock is read in this
+    /// computer's zone and the frame in its camera's: a camera on
+    /// +01:00 reading 14:00 beside a clock that shows the same moment
+    /// on this computer's time was right, and Set says so
+    /// (jessolmstead/greycard#619).
+    #[test]
+    fn a_clock_photo_counts_the_camera_s_zone_once() {
+        let app = window(1);
+        let (state, _worker) = state_for(&app, folder(1));
+        app.set_geotag_zones(ModelRc::new(VecModel::from(zone_names())));
+        app.set_geotag_zone_index(AS_RECORDED);
+        app.set_geotag_correction("+0:00:00".into());
+        let taken = greycard_core::exif::seconds_of("2026-11-21 14:00:00").unwrap();
+        state.borrow_mut().sheets.position.geotag = Some(Asked::new(
+            vec![Chosen {
+                zone: Some(60),
+                ..chosen("clock.tif", Some("2026-11-21 14:00:00"), false)
+            }],
+            None,
+        ));
+        // 13:00 UTC, on this computer's clock.
+        let moment = taken - 3600;
+        let shown = geotag::utc_words((moment + local_offset(taken)) * 1000);
+        app.set_geotag_clock_index(0);
+        app.set_geotag_clock_time(shown.into());
+        clock_set(&mut state.borrow_mut(), &app);
+        assert_eq!(app.get_geotag_correction(), "+0:00:00");
     }
 
     #[test]

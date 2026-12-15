@@ -69,11 +69,17 @@ A row under Clock correction: the frame of a clock (a phone, the GPS
 logger's screen) and the time it shows. Set puts the correction that
 takes the frame's camera time to that time in the field. A time of day
 is taken on the frame's day or the one either side, whichever is
-nearest; a whole date and time as it is. The time is read as the same
-zone as the camera's clock, as darktable reads it (a GPS shows local
-time and stores UTC), and the zone setting does the rest. It is the one
-input that fixes a drifting clock exactly, for a camera that writes no
-zone.
+nearest; a whole date and time as it is. The time is read in the zone
+the sheet falls back on, the one chosen or, under "As the camera
+recorded it", this computer's, as darktable reads it (a GPS shows local
+time and stores UTC); the frame's in the zone the sheet reads it in,
+its camera's own under "As the camera recorded it". The first cut read
+the clock in the camera's zone and then took the camera's zone off
+again: a camera on +01:00 reading 14:00 beside a phone on UTC reading
+13:00 came out an hour off, when it was right. The gap between the two
+zones is now added back (`correction_from_clock`'s `ahead`), so only
+the clock being off is corrected. It is the one input that fixes a
+drifting clock exactly, for a camera that writes no zone.
 
 ## Keys
 

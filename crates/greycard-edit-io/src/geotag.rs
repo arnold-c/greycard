@@ -169,15 +169,26 @@ pub fn utc_of(taken: i64, correction: i64, zone: impl Fn(i64) -> i64) -> i64 {
     local.saturating_sub(zone(local)).saturating_mul(1000)
 }
 
-/// The clock correction from a frame of a clock: the seconds that take
-/// the frame's capture time `taken` (its camera's wall clock, as
-/// [`utc_of`] takes it) to the time the clock in it shows, read as the
-/// same zone's wall clock. `shown` is a time of day (`14:05`,
+/// The clock correction from a frame of a clock: the seconds that, with
+/// the camera's zone taken off by [`utc_of`], take the frame's capture
+/// time `taken` (its camera's wall clock) to the moment the clock in it
+/// shows. The clock's time is a wall clock `ahead` seconds behind the
+/// camera's zone: nought where the two are one zone, and the camera's
+/// own zone less the sheet's where the camera recorded another, so the
+/// gap between the zones is not counted as the clock being off. A
+/// camera on +01:00 reading 14:00 beside a phone on UTC reading 13:00
+/// is a clock that was right. `shown` is a time of day (`14:05`,
 /// `14:05:20`), taken on whichever of the frame's day, the day before
 /// or the day after puts it nearest, so a clock photographed either
 /// side of midnight reads right; or a whole date and time, as the
 /// index writes one. None for text that is neither.
-pub fn correction_from_clock(taken: i64, shown: &str) -> Option<i64> {
+pub fn correction_from_clock(taken: i64, shown: &str, ahead: i64) -> Option<i64> {
+    wall_gap(taken, shown).map(|gap| gap.saturating_add(ahead))
+}
+
+/// The seconds from the wall clock `taken` to the one `shown` says, as
+/// [`correction_from_clock`] reads it.
+fn wall_gap(taken: i64, shown: &str) -> Option<i64> {
     let shown = shown.trim();
     if let Some(at) = greycard_core::exif::seconds_of(shown).filter(|_| shown.len() >= 16) {
         return Some(at - taken);
@@ -988,6 +999,7 @@ mod tests {
     /// nearest day; a whole date taken as it is; nonsense none.
     #[test]
     fn a_clock_in_a_frame_gives_the_correction() {
+        let correction_from_clock = |taken, shown| super::correction_from_clock(taken, shown, 0);
         let taken = greycard_core::exif::seconds_of("2026-11-21 14:03:10").unwrap();
         assert_eq!(correction_from_clock(taken, "14:05:20"), Some(130));
         assert_eq!(correction_from_clock(taken, " 14:05 "), Some(110));
@@ -1018,6 +1030,24 @@ mod tests {
             correction_from_clock(taken, "9:05"),
             Some(9 * 3600 + 300 - 14 * 3600 - 190)
         );
+    }
+
+    /// A camera on +01:00 reading 14:00 beside a phone on UTC reading
+    /// 13:00 was right: no correction, and the frame at 13:00 UTC once
+    /// its zone is taken off; the zone is not counted twice
+    /// (jessolmstead/greycard#619). A clock two minutes ahead of it is
+    /// two minutes, whatever the zones.
+    #[test]
+    fn a_clock_in_another_zone_than_the_camera_s_is_not_counted_off() {
+        let taken = 14 * 3600;
+        // The camera's +01:00 less the phone's UTC.
+        let ahead = 3600;
+        assert_eq!(correction_from_clock(taken, "13:00", ahead), Some(0));
+        let c = correction_from_clock(taken, "13:00", ahead).unwrap();
+        assert_eq!(utc_of(taken, c, |_| 3600), 13 * 3600 * S);
+        let c = correction_from_clock(taken, "13:02", ahead).unwrap();
+        assert_eq!(c, 120);
+        assert_eq!(utc_of(taken, c, |_| 3600), (13 * 3600 + 120) * S);
     }
 
     #[test]
