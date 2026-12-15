@@ -1,6 +1,6 @@
 # Geotagging: the wheel over the drawing (2026-12-14)
 
-[The narrowed-track note](geotagging-the-zone-named-and-the-track-narrowed.md)'s bar under the time axis zooms with the wheel, about the time
+[The track-seen note](geotagging-the-track-seen.md)'s bar under the time axis zooms with the wheel, about the time
 under the pointer. The drawing above it, where the eye is, took no
 wheel: a tester reached for it there first, as over a map.
 

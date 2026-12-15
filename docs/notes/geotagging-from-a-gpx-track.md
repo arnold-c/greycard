@@ -138,8 +138,8 @@ position set here, and the camera's own stays in the raw.
 
 - A map, and a tracker's API (Dawarich, GeoPulse) in place of a file.
 - The camera's own `OffsetTimeOriginal` as the zone the sheet starts
-  at, where the file has one: [the camera-zone note](geotagging-the-cameras-zone-and-the-track-seen.md), with the track seen in time and
-  drawn.
+  at, where the file has one: [the camera's-zone note](geotagging-the-cameras-own-zone.md), with the track
+  seen in time and drawn ([the track-seen note](geotagging-the-track-seen.md)).
 - A Lightroom catalog's GPS taken on import.
 - Clear position cannot take the camera's GPS out of an export; only
   Metadata: None does.
