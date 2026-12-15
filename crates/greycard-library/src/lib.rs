@@ -3507,7 +3507,7 @@ fn row_meta(row: &rusqlite::Row<'_>, from: usize) -> rusqlite::Result<RowMeta> {
             row.get(from + 24)?,
             row.get(from + 25)?,
         ),
-        gcd: row.get::<_, i64>(from + 23)? != 0,
+        gcd: row.get::<_, i64>(from + 26)? != 0,
     })
 }
 
