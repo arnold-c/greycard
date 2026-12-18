@@ -136,23 +136,26 @@ struct Chosen {
     had: Option<Position>,
 }
 
-/// How far a replaced position may move, in metres, before its line is
+/// How far a replaced position may move, in meters, before its line is
 /// marked: past a street's width, further than a phone's or a camera's
 /// GPS wanders, so a move this far is a different place, not the same
 /// one fixed better.
 const FAR: f64 = 50.0;
 
-/// A distance along the ground as a line says it: whole metres under a
-/// kilometre, then kilometres to a tenth.
-fn distance_words(metres: f64) -> String {
-    if metres < 999.5 {
-        tr!("{n} m", n = metres.round() as i64)
+/// A distance along the ground as a line says it: whole meters under a
+/// kilometer, then kilometers to a tenth.
+fn distance_words(meters: f64) -> String {
+    if meters < 999.5 {
+        // Geotag from GPX menu: a distance along the ground, in meters
+        tr!("{meters} m", meters = meters.round() as i64)
     } else {
-        tr!("{n} km", n = format!("{:.1}", metres / 1000.0))
+        // Geotag from GPX menu: a distance along the ground, in
+        // kilometers to a tenth
+        tr!("{km} km", km = format!("{:.1}", meters / 1000.0))
     }
 }
 
-/// How far a frame's position moves under `outcome`, in metres, from the
+/// How far a frame's position moves under `outcome`, in meters, from the
 /// one it had: for a frame Geotag places over a position, or one that
 /// keeps its own, the track's place against it; none for any other.
 fn moved_by(had: Option<Position>, outcome: Option<&Outcome>) -> Option<f64> {
@@ -178,7 +181,7 @@ fn moves_far(had: Option<Position>, outcome: Option<&Outcome>) -> bool {
     ) && moved_by(had, outcome).is_some_and(|m| m > FAR)
 }
 
-/// The zones offered, after "This computer's": minutes east of UTC.
+/// The zones offered, after "Same as this machine": minutes east of UTC.
 fn zones() -> Vec<i32> {
     geotag::zones()
 }
@@ -191,7 +194,9 @@ const FIXED_FROM: usize = 1;
 /// The zones' names as the sheet's list shows them: this computer's
 /// first, then the fixed ones west to east.
 fn zone_names() -> Vec<slint::SharedString> {
-    std::iter::once(tr!("This computer's"))
+    // Camera time zone list: the first entry, the zone this machine's
+    // clock is set to, its summer time on each frame's own date
+    std::iter::once(tr!("Same as this machine"))
         .chain(zones().into_iter().map(geotag::zone_name))
         .map(Into::into)
         .collect()
@@ -199,19 +204,25 @@ fn zone_names() -> Vec<slint::SharedString> {
 
 /// A tolerance as the sheet's list and its lines say it.
 fn within_words(secs: i64) -> String {
-    match secs {
-        3600 => tr!("1 hour"),
-        s => tr!("{n} min", n = s / 60),
-    }
+    // Geotag from GPX menu: a time in whole minutes, in the Match within
+    // list and in a frame's line
+    tr!("{minutes} min", minutes = secs / 60)
 }
 
 /// How far a frame was from its nearest point, in words.
 fn gap_words(ms: i64) -> String {
     let secs = (ms + 500) / 1000;
     if secs < 60 {
-        tr!("{n} s from a point", n = secs)
+        // Geotag from GPX menu: a frame's line, how far in time it was
+        // taken from the track's nearest point
+        tr!("{seconds} s from the nearest point", seconds = secs)
     } else {
-        tr!("{n} min from a point", n = (secs + 30) / 60)
+        tr!(
+            // Geotag from GPX menu: a frame's line, how far in time it was
+            // taken from the track's nearest point, in minutes
+            "{minutes} min from the nearest point",
+            minutes = (secs + 30) / 60
+        )
     }
 }
 
@@ -304,7 +315,9 @@ fn open(st: &mut State, app: &App) -> Option<Vec<Unread>> {
     }
     app.set_geotag_title(
         match frames.len() {
-            1 => tr!("Geotag {} from GPX", frames[0].name),
+            // Geotag from GPX menu: its title over one frame, by name
+            1 => tr!("Geotag {name} from GPX", name = frames[0].name),
+            // Geotag from GPX menu: its title over several frames
             n => tr!("Geotag {n} frame from GPX" | "Geotag {n} frames from GPX" % n),
         }
         .into(),
@@ -439,6 +452,7 @@ pub(crate) fn show(st: &mut State, app: &App) {
     let within = within_of(app);
     let correction = crate::panel::time_shift::parse_delta(&app.get_geotag_correction());
     let refusal = match (&asked.track, correction) {
+        // Geotag from GPX menu: why Geotag is off, in red under the fields
         (None, _) => tr!("Choose a GPX track to match the frames to."),
         (_, None) => tr!("Type the difference as +1:00:00 or -0:05:00, or as 1h, 5m, -30s"),
         _ => String::new(),
@@ -471,31 +485,53 @@ pub(crate) fn show(st: &mut State, app: &App) {
     let summary = if asked.plan.is_empty() {
         String::new()
     } else {
-        let matched = tr!(
-            "{n} of {m} frames match. {k} are outside the track and stay as they are.",
-            n = tally.matched,
-            m = tally.frames,
-            k = tally.outside
+        let mut matched = tr!(
+            // Geotag from GPX menu: the summary's first line, how many of
+            // the frames chosen fall on the track
+            "{n} of {m} frames matches." | "{n} of {m} frames match." % tally.matched,
+            m = tally.frames
         );
+        if tally.outside > 0 {
+            matched.push(' ');
+            matched.push_str(&tr!(
+                // Geotag from GPX menu: the summary's first line, after
+                // the count above: the frames no point of the track is
+                // near enough to
+                "{n} is outside the track and stays as it is."
+                    | "{n} are outside the track and stay as they are." % tally.outside
+            ));
+        }
         let already = match (tally.already, app.get_geotag_replace()) {
             (0, _) => matched,
-            (n, false) => tr!(
-                "{matched}\n{n} of the matches already have a position and keep it.",
-                matched = matched,
-                n = n
+            (n, false) => format!(
+                "{matched}\n{}",
+                tr!(
+                    // Geotag from GPX menu: a summary line; of the frames
+                    // that match, those that have a position and keep it
+                    "{n} of them has a position already and keeps it."
+                        | "{n} of them have positions already and keep them." % n
+                )
             ),
-            (n, true) => tr!(
-                "{matched}\n{n} of the matches already have a position, which will be replaced.",
-                matched = matched,
-                n = n
+            (n, true) => format!(
+                "{matched}\n{}",
+                tr!(
+                    // Geotag from GPX menu: a summary line; of the frames
+                    // that match, those whose position the track's replaces
+                    "{n} of them has a position already, which will be replaced."
+                        | "{n} of them have positions already, which will be replaced." % n
+                )
             ),
         };
         let left = match tally.left_out {
             0 => already,
             n => format!(
                 "{already}\n{}",
-                tr!("{n} match left out by hand stays as it is."
-                    | "{n} matches left out by hand stay as they are." % n)
+                tr!(
+                    // Geotag from GPX menu: a summary line, the frames whose
+                    // lines were clicked to leave them out
+                    "{n} frame left out by hand stays as it is."
+                        | "{n} frames left out by hand stay as they are." % n
+                )
             ),
         };
         // Over every frame, past the lines shown.
@@ -510,8 +546,11 @@ pub(crate) fn show(st: &mut State, app: &App) {
             n => format!(
                 "{left}\n{}",
                 tr!(
-                    "{n} replaced position moves more than {d}; its line is marked !"
-                        | "{n} replaced positions move more than {d}; their lines are marked !" % n,
+                    // Geotag from GPX menu: a summary line, the positions the
+                    // track's would move further than a distance ({d}, as
+                    // "50 m"); their frames' lines turn red
+                    "{n} replaced position moves more than {d}; its line is in red."
+                        | "{n} replaced positions move more than {d}; their lines are in red." % n,
                     d = distance_words(FAR)
                 )
             ),
@@ -545,6 +584,8 @@ pub(crate) fn show(st: &mut State, app: &App) {
                     }),
                     Some(m),
                 ) => tr!(
+                    // Geotag from GPX menu: a frame's line; {gap} is the time
+                    // from the nearest point, {d} a distance
                     "{gap}; moves its position {d}",
                     gap = gap_words(found.gap),
                     d = distance_words(m)
@@ -555,15 +596,32 @@ pub(crate) fn show(st: &mut State, app: &App) {
                         replacing: true,
                     }),
                     None,
-                ) => tr!("{gap}; replaces its position", gap = gap_words(found.gap)),
-                (Some(Outcome::Kept(_)), Some(m)) => {
-                    tr!("has a position {d} from the track's", d = distance_words(m))
-                }
-                (Some(Outcome::Kept(_)), None) => tr!("has a position"),
+                ) => tr!(
+                    // Geotag from GPX menu: a frame's line; {gap} is the time
+                    // from the nearest point
+                    "{gap}; replaces its position",
+                    gap = gap_words(found.gap)
+                ),
+                (Some(Outcome::Kept(_)), Some(m)) => tr!(
+                    // Geotag from GPX menu: a frame's line, a frame that keeps
+                    // the position it has, a distance ({d}) from the track's
+                    "keeps its position, {d} from the track's",
+                    d = distance_words(m)
+                ),
+                // Geotag from GPX menu: a frame's line, a frame that keeps
+                // the position it has
+                (Some(Outcome::Kept(_)), None) => tr!("keeps its position"),
+                // Geotag from GPX menu: a frame's line, a frame left out by
+                // a click on its line
                 (Some(Outcome::LeftOut(_)), _) => tr!("left out; click to put back"),
-                (Some(Outcome::Outside), _) => {
-                    tr!("no point within {t}", t = within_words(within))
-                }
+                (Some(Outcome::Outside), _) => tr!(
+                    // Geotag from GPX menu: a frame's line; {t} is the Match
+                    // within time, as "5 min"
+                    "no point within {t}",
+                    t = within_words(within)
+                ),
+                // Geotag from GPX menu: a frame's line, a frame whose camera
+                // wrote no time it was taken
                 (Some(Outcome::Untimed), _) => tr!("no capture time"),
             }
             .into(),
@@ -590,6 +648,7 @@ pub(crate) fn choose(st: &State, app: &App) {
         .unwrap_or_else(|| dirs::home_dir().unwrap_or_else(|| PathBuf::from("/")));
     let app_weak = app.as_weak();
     chooser::choose_open_many(
+        // The file chooser's title, from the Geotag from GPX menu
         tr!("Choose GPX tracks"),
         start,
         (
@@ -661,16 +720,24 @@ fn took(
             // are no sentence of the window's.
             Err(e) => {
                 tracing::warn!("{}: {e}", path.display());
-                failed.push(tr!("{name} would not read", name = name));
+                failed.push(tr!(
+                    // Geotag from GPX menu: the line beside Choose files...,
+                    // a GPX file that could not be read
+                    "{name} could not be read; see the log",
+                    name = name
+                ));
             }
         }
     }
     let track = (!tracks.is_empty()).then(|| Track::joined(tracks));
     let mut words = match &track {
         Some(t) => tr!(
-            "{names}, {n} point, {span}" | "{names}, {n} points, {span}" % t.points(),
+            // Geotag from GPX menu: the line beside Choose files...; the
+            // GPX files read, by name, their points, and the time they
+            // span ({span})
+            "{names} · {n} point · {span}" | "{names} · {n} points · {span}" % t.points(),
             names = names.join(", "),
-            span = t.span().map(geotag::span_words).unwrap_or_default()
+            span = t.span().map(span_words).unwrap_or_default()
         ),
         None => String::new(),
     };
@@ -685,6 +752,15 @@ fn took(
     }
     app.set_geotag_track(words.into());
     show(st, app);
+}
+
+/// A track's span in UTC, from its first point's time to its last's,
+/// the day said once when both fall on it.
+fn span_words(span: (i64, i64)) -> String {
+    let (from, to) = geotag::span_ends(span);
+    // Geotag from GPX menu: the time a GPX track spans; {from} is a date
+    // and time, {to} a time, or a date and time on another day
+    tr!("{from} to {to} UTC", from = from, to = to)
 }
 
 /// The sheet answered: Geotag (`yes`) places every frame the plan
@@ -777,19 +853,24 @@ impl Already {
 /// count, and what became of the positions the frames had, so a run
 /// that kept or replaced some says so after the sheet has gone.
 fn geotagged_words(n: usize, already: Already) -> String {
-    let mut words = vec![tr!("Geotagged {n} frame" | "Geotagged {n} frames" % n)];
+    // Status line, after a geotag: the frames given a position
+    let mut words = tr!("geotagged {n} frame" | "geotagged {n} frames" % n);
     if already.replaced > 0 {
-        let r = already.replaced;
-        words.push(tr!(
-            "Replaced the position on {n} frame" | "Replaced the position on {n} frames" % r
+        words.push_str(&tr!(
+            // Status line, after a geotag, glued after the count: of the
+            // frames geotagged, those whose position was replaced
+            "; {n} had a position, now replaced"
+                | "; {n} had positions, now replaced" % already.replaced
         ));
     }
     if already.kept > 0 {
-        let k = already.kept;
-        words.push(tr!("Kept the image's position on {n} frame"
-            | "Kept the image's position on {n} frames" % k));
+        words.push_str(&tr!(
+            // Status line, after a geotag, glued after the count: the
+            // frames on the track that kept the position they had
+            "; {n} kept the position it had" | "; {n} kept the positions they had" % already.kept
+        ));
     }
-    words.join(". ")
+    words
 }
 
 /// A click on frame `row`'s line: a frame the geotag would place is
@@ -936,7 +1017,7 @@ mod tests {
         assert_eq!(
             app.get_geotag_summary(),
             "2 of 4 frames match. 2 are outside the track and stay as they are.\n\
-             1 of the matches already have a position and keep it."
+             1 of them has a position already and keeps it."
         );
         let said: Vec<String> = (0..4)
             .map(|i| app.get_geotag_rows().row_data(i).unwrap().said.to_string())
@@ -944,10 +1025,10 @@ mod tests {
         assert_eq!(
             said,
             [
-                "0 s from a point",
+                "0 s from the nearest point",
                 // Its own at the meridian, the track's 10:10:20 a
                 // hundredth of a degree east of it.
-                "has a position 1.1 km from the track's",
+                "keeps its position, 1.1 km from the track's",
                 "no point within 5 min",
                 "no capture time"
             ]
@@ -971,7 +1052,7 @@ mod tests {
         let b = app.get_geotag_rows().row_data(1).unwrap();
         assert_eq!(
             b.said.as_str(),
-            "20 s from a point; moves its position 1.1 km"
+            "20 s from the nearest point; moves its position 1.1 km"
         );
         assert!(b.far);
         assert!(
@@ -989,7 +1070,7 @@ mod tests {
         app.set_geotag_correction("-2:00:00".into());
         show(&mut state.borrow_mut(), &app);
         let c = app.get_geotag_rows().row_data(2).unwrap().said.to_string();
-        assert_eq!(c, "0 s from a point");
+        assert_eq!(c, "0 s from the nearest point");
         // A correction that does not read leaves Geotag off.
         app.set_geotag_correction("soon".into());
         show(&mut state.borrow_mut(), &app);
@@ -1046,7 +1127,7 @@ mod tests {
         assert_eq!(placed[0], Position::new(0.0, 0.005, None));
         assert_eq!(placed[1], Position::new(0.0, 0.0305, None));
         assert_eq!(placed[2], None, "no capture time");
-        assert_eq!(app.get_status().as_str(), "Geotagged 2 frames");
+        assert_eq!(app.get_status().as_str(), "geotagged 2 frames");
         app.invoke_undo();
         assert_eq!(positions(&state.borrow()), [None, None, None]);
     }
@@ -1128,7 +1209,7 @@ mod tests {
             .taken = greycard_core::exif::seconds_of("2026-11-21 10:05:00");
         show(&mut state.borrow_mut(), &app);
         assert!(
-            app.get_geotag_summary().contains("already have a position"),
+            app.get_geotag_summary().contains("has a position already"),
             "{}",
             app.get_geotag_summary()
         );
@@ -1153,7 +1234,7 @@ mod tests {
         );
         assert_eq!(
             app.get_geotag_track(),
-            "walk.gpx, 61 points, 2026-11-21 10:00:00\u{2013}11:00:00 UTC"
+            "walk.gpx · 61 points · 2026-11-21 10:00:00 to 11:00:00 UTC"
         );
     }
 
@@ -1177,7 +1258,8 @@ mod tests {
         );
         assert_eq!(
             app.get_geotag_track(),
-            "walk.gpx, 61 points, 2026-11-21 10:00:00\u{2013}11:00:00 UTC; bad.gpx would not read"
+            "walk.gpx · 61 points · 2026-11-21 10:00:00 to 11:00:00 UTC; \
+             bad.gpx could not be read; see the log"
         );
     }
 
@@ -1267,17 +1349,17 @@ mod tests {
         );
         assert_eq!(
             geotagged_words(2, already),
-            "Geotagged 2 frames. Replaced the position on 1 frame. \
-             Kept the image's position on 2 frames"
+            "geotagged 2 frames; 1 had a position, now replaced; \
+             2 kept the positions they had"
         );
-        assert_eq!(geotagged_words(1, Already::default()), "Geotagged 1 frame");
+        assert_eq!(geotagged_words(1, Already::default()), "geotagged 1 frame");
     }
 
-    /// A distance reads in metres under a kilometre and in kilometres to
+    /// A distance reads in meters under a kilometer and in kilometers to
     /// a tenth past it; a replaced position is marked only past 50 m,
     /// and a frame keeping its own, or placed where it had none, never.
     #[test]
-    fn a_move_is_said_in_metres_and_marked_past_fifty() {
+    fn a_move_is_said_in_meters_and_marked_past_fifty() {
         assert_eq!(distance_words(3.4), "3 m");
         assert_eq!(distance_words(999.4), "999 m");
         assert_eq!(distance_words(999.6), "1.0 km");
@@ -1307,13 +1389,13 @@ mod tests {
 
     #[test]
     fn a_gap_and_a_tolerance_read_as_they_are_said() {
-        assert_eq!(gap_words(0), "0 s from a point");
-        assert_eq!(gap_words(2_400), "2 s from a point");
-        assert_eq!(gap_words(59_400), "59 s from a point");
-        assert_eq!(gap_words(150_000), "3 min from a point");
+        assert_eq!(gap_words(0), "0 s from the nearest point");
+        assert_eq!(gap_words(2_400), "2 s from the nearest point");
+        assert_eq!(gap_words(59_400), "59 s from the nearest point");
+        assert_eq!(gap_words(150_000), "3 min from the nearest point");
         assert_eq!(within_words(300), "5 min");
-        assert_eq!(within_words(3600), "1 hour");
-        assert_eq!(zone_names()[0], "This computer's");
+        assert_eq!(within_words(3600), "60 min");
+        assert_eq!(zone_names()[0], "Same as this machine");
         assert_eq!(zone_names()[fixed(0) as usize], "UTC");
         assert_eq!(zone_names().len(), zones().len() + FIXED_FROM);
     }

@@ -349,21 +349,27 @@ export component FrameMenu inherits Rectangle {
             activated => { root.time-shift(); }
         }
         PopItem {
+            // Frame menu: places the frames chosen on a GPX track by the time
+            // each was taken
             text: @tr("Geotag from GPX...");
             enabled: root.can-meta && !root.queue;
             activated => { root.geotag(); }
         }
         PopItem {
+            // Frame menu: copies the frame's GPS position
             text: @tr("Copy position");
             enabled: root.can-copy-position;
             activated => { root.copy-position(); }
         }
         PopItem {
+            // Frame menu: puts the GPS position copied on the frames chosen
             text: @tr("Paste position");
             enabled: root.can-meta && root.can-paste-position;
             activated => { root.paste-position(); }
         }
         PopItem {
+            // Frame menu: takes the frames' GPS positions away, from the window
+            // and from every export
             text: @tr("Clear position");
             enabled: root.can-meta && root.can-clear-position;
             activated => { root.clear-position(); }

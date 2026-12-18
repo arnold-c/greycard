@@ -94,6 +94,7 @@ pub fn notice(change: &Change) -> String {
         Change::ClearTimeShift => tr!("Capture time as the camera set it"),
         // The undo list's name for a position pasted or geotagged
         Change::Position(Some(_)) => tr!("Position set"),
+        // The undo list's name for a position cleared
         Change::Position(None) => tr!("No position"),
     }
 }

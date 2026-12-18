@@ -79,8 +79,8 @@ frames it covers, right-click one, and choose **Geotag from GPX...**.
 **Choose files...** picks one track or several; the line beside it
 says when the track starts and ends, in UTC.
 
-**Camera time zone** is the zone the camera's clock was on: **This
-computer's**, taken at each frame's own date, or a zone chosen. A
+**Camera time zone** is the zone the camera's clock was on: **Same as
+this machine**, taken at each frame's own date, or a zone chosen. A
 camera left on summer time is on summer time's zone.
 
 **Clock correction** is for a clock that was off, in the form **Shift
@@ -91,15 +91,15 @@ that point; one with none stays as it was. A track has a point every
 few seconds, so a wrong zone often still matches, at another place
 along the route.
 
-The sheet says how many frames match, how many are outside the track,
+The menu says how many frames match, how many are outside the track,
 and how many already have a position, which they keep unless **Replace
 existing positions** is on; each frame's line says what will happen to
 it. The line of a frame left as it is sits on an orange band. A line on a blue band is a frame Geotag will write: click it to
 leave that frame out, and click it again to put it back. A frame that
 has a position says how far the track's place is from it; one whose
-position would move more than 50 m is marked with a red **!**, as worth
-a look before you replace it. Nothing is
-written until **Geotag**, and Ctrl+Z takes the whole run back.
+position would move more than 50 m has its line in red, as worth a look
+before it is replaced. Nothing is written until the button,
+**Geotag *n* frames**, and Ctrl+Z takes the whole run back.
 
 A frame's position is the one set here, or else one another tool wrote
 in its `.xmp`, or else its camera's GPS. The METADATA section shows it

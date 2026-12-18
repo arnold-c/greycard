@@ -722,6 +722,7 @@ impl Request {
             Request::Title => tr!("the title"),
             Request::Words => tr!("the metadata"),
             Request::TimeShift => tr!("the time shift"),
+            // A position pasted, cleared, or geotagged
             Request::Position => tr!("the position"),
             Request::Turn => tr!("the turn"),
             Request::Export => tr!("the export"),
@@ -748,6 +749,7 @@ impl Request {
             Request::Title => tr!("{n} title" | "{n} titles" % n),
             Request::Words => tr!("{n} metadata change" | "{n} metadata changes" % n),
             Request::TimeShift => tr!("{n} time shift" | "{n} time shifts" % n),
+            // Positions pasted, cleared, or geotagged
             Request::Position => tr!("{n} position" | "{n} positions" % n),
             Request::Turn => tr!("{n} turn" | "{n} turns" % n),
             Request::Export => tr!("{n} export" | "{n} exports" % n),
@@ -794,6 +796,8 @@ impl Request {
             Request::TimeShift => tr!("the time shift was not applied to it"
                 | "the time shift was not applied to them" % n),
             Request::Position => {
+                // A position pasted, cleared, or geotagged, on frames gone
+                // before it ran
                 tr!("the position was not applied to it"
                     | "the position was not applied to them" % n)
             }

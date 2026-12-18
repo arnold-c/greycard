@@ -94,8 +94,10 @@ export component GeotagSheet inherits Rectangle {
                 }
                 HorizontalLayout {
                     spacing: Theme.space-2;
+                    // Geotag from GPX menu: the row of the GPX files chosen
                     track-name := SettingName { text: @tr("Track"); }
                     PanelButton {
+                        // Geotag from GPX menu: opens the file chooser for GPX files
                         text: @tr("Choose files...");
                         clicked => { root.geotag-choose(); }
                     }
@@ -110,6 +112,7 @@ export component GeotagSheet inherits Rectangle {
                 }
                 HorizontalLayout {
                     spacing: Theme.space-2;
+                    // Geotag from GPX menu: the zone the camera's clock was set to
                     zone-name := SettingName { text: @tr("Camera time zone"); }
                     IconChoice {
                         width: 220px;
@@ -123,6 +126,8 @@ export component GeotagSheet inherits Rectangle {
                 }
                 HorizontalLayout {
                     spacing: Theme.space-2;
+                    // Geotag from GPX menu: how far the camera's clock was off, moving
+                    // the matching only, never the capture time
                     correction-name := SettingName { text: @tr("Clock correction"); }
                     TextField {
                         width: 220px;
@@ -139,6 +144,8 @@ export component GeotagSheet inherits Rectangle {
                 }
                 HorizontalLayout {
                     spacing: Theme.space-2;
+                    // Geotag from GPX menu: how near in time a point of the track must
+                    // be to a frame, a list of minutes
                     within-name := SettingName { text: @tr("Match within"); }
                     IconChoice {
                         width: 220px;
@@ -152,6 +159,8 @@ export component GeotagSheet inherits Rectangle {
                 }
                 HorizontalLayout {
                     spacing: Theme.space-2;
+                    // Geotag from GPX menu: a switch; on, a frame with a position takes
+                    // the track's
                     replace-name := SettingName { text: @tr("Replace existing positions"); }
                     VerticalLayout {
                         alignment: center;
@@ -216,17 +225,6 @@ export component GeotagSheet inherits Rectangle {
                             padding-left: Theme.space-1;
                             padding-right: Theme.space-1;
                             spacing: Theme.space-2;
-                            // A replaced position moved further than a
-                            // street's width: marked before the name.
-                            Text {
-                                width: 8px;
-                                text: row.far ? "!" : "";
-                                font-size: SheetText.small;
-                                font-weight: Theme.weight-medium;
-                                color: Theme.warn-red;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                            }
                             Text {
                                 width: 240px;
                                 text: row.name;
@@ -265,6 +263,7 @@ export component GeotagSheet inherits Rectangle {
                         clicked => { root.geotag-answered(false); }
                     }
                     PanelButton {
+                        // Geotag from GPX menu: the button that writes the positions
                         text: @tr("Geotag {n} frame" | "Geotag {n} frames" % root.geotag-count);
                         primary: true;
                         enabled: root.geotag-ready;

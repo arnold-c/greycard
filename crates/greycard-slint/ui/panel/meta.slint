@@ -392,7 +392,8 @@ export component MetaSection inherits Section {
     // Where the frames were taken, read-only: a geotag or the frame
     // menu's Paste position sets it.
     if root.frame-position != "": Rectangle { height: Theme.space-1; }
-    if root.frame-position != "": FieldName { text: @tr("Position"); }
+    // METADATA section: the read-only line of the frames' GPS position
+    if root.frame-position != "": FieldName { text: @tr("metadata" => "Position"); }
     if root.frame-position != "": Text {
         text: root.frame-position;
         color: Theme.text-secondary;

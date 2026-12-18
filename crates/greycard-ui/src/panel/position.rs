@@ -217,12 +217,17 @@ fn copy_of(st: &mut State, app: &App, cell: Option<usize>) {
         Some(p) => {
             st.sheets.position.copied = Some((p, name.clone()));
             (
-                tr!("Position of {name} copied", name = name),
+                // Status line, after the frame menu's Copy position
+                tr!("copied the position of {name}", name = name),
+                // Cull: the word over the picture after Copy position
                 tr!("Position copied"),
             )
         }
         None => (
-            tr!("{name} has no position to copy", name = name),
+            // Status line: Copy position on a frame that has none
+            tr!("nothing copied: {name} has no position", name = name),
+            // Cull: the word over the picture after Copy position on a
+            // frame that has none
             tr!("No position to copy"),
         ),
     };
@@ -254,7 +259,9 @@ pub(crate) fn paste(state: &Rc<Shared>, app: &App, worker: &Rc<Worker>) -> bool 
 /// `from` on `n` frames.
 fn pasted_words(from: &str, n: usize) -> String {
     tr!(
-        "Position of {name} pasted on {n} frame" | "Position of {name} pasted on {n} frames" % n,
+        // Status line, after the frame menu's Paste position
+        "pasted the position of {name} onto {n} frame"
+            | "pasted the position of {name} onto {n} frames" % n,
         name = from
     )
 }
@@ -417,11 +424,11 @@ mod tests {
     fn a_paste_says_where_from_and_on_how_many() {
         assert_eq!(
             pasted_words("a.ORF", 1),
-            "Position of a.ORF pasted on 1 frame"
+            "pasted the position of a.ORF onto 1 frame"
         );
         assert_eq!(
             pasted_words("a.ORF", 3),
-            "Position of a.ORF pasted on 3 frames"
+            "pasted the position of a.ORF onto 3 frames"
         );
     }
 

@@ -32,7 +32,6 @@
 "="
 "= "
 "★"
-"!"
 # Numbers, sizes, and examples of values.
 "0"
 "+0.000"

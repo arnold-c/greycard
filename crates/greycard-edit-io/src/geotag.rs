@@ -58,13 +58,15 @@ pub fn utc_words(ms: i64) -> String {
 }
 
 /// A track's span ([`Track::span`]) in UTC: its first and last points'
-/// times, the day said once when both fall on it.
-pub fn span_words((first, last): (i64, i64)) -> String {
+/// times, the last without its day when both fall on the same one. The
+/// window puts the words between them.
+pub fn span_ends((first, last): (i64, i64)) -> (String, String) {
     let (a, b) = (utc_words(first), utc_words(last));
-    match (a.get(..10), b.get(..10), b.get(11..)) {
-        (Some(day), Some(other), Some(time)) if day == other => format!("{a}\u{2013}{time} UTC"),
-        _ => format!("{a} \u{2013} {b} UTC"),
-    }
+    let to = match (a.get(..10), b.get(..10), b.get(11..)) {
+        (Some(day), Some(other), Some(time)) if day == other => time.to_string(),
+        _ => b.clone(),
+    };
+    (a, to)
 }
 
 /// The Earth's mean radius, in metres (IUGG's).
@@ -454,12 +456,12 @@ mod tests {
         let ms = |date: &str| greycard_core::exif::seconds_of(date).unwrap() * S;
         assert_eq!(utc_words(ms("2026-11-21 09:05:07")), "2026-11-21 09:05:07");
         assert_eq!(
-            span_words((ms("2026-11-21 09:05:07"), ms("2026-11-21 13:20:00"))),
-            "2026-11-21 09:05:07–13:20:00 UTC"
+            span_ends((ms("2026-11-21 09:05:07"), ms("2026-11-21 13:20:00"))),
+            ("2026-11-21 09:05:07".into(), "13:20:00".into())
         );
         assert_eq!(
-            span_words((ms("2026-11-21 23:00:00"), ms("2026-11-22 01:10:00"))),
-            "2026-11-21 23:00:00 – 2026-11-22 01:10:00 UTC"
+            span_ends((ms("2026-11-21 23:00:00"), ms("2026-11-22 01:10:00"))),
+            ("2026-11-21 23:00:00".into(), "2026-11-22 01:10:00".into())
         );
         // A fraction of a second is not said.
         assert_eq!(
