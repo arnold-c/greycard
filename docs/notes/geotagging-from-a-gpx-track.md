@@ -23,10 +23,9 @@ own time in `meta_at`.
 A build before it drops the field on a write, so it raises the write
 floor (§734's rule) as a field outside the states: file level 23 in
 `FILE_LEVELS` (`levels::POSITION_LEVEL`), entered in the sidecar
-census beside the location's words. 21 is the film's, and 22 is held
-for the negative conversion (#627), which the levels' test skips
-until it lands. The tests that stood for a newer build moved to 40, past this
-level and those other open work is claiming.
+census beside the location's words. Levels past it landed first
+(22 the hot pixel repair's, 24 the Negative section's), and 23 was
+kept for this.
 
 ## The XMP
 
@@ -63,7 +62,7 @@ reading a raw's head for each frame chosen is slow on a share. So the
 index keeps the camera's GPS (`Probe::gps`, from rawler's GPS
 directory) in three nullable columns, `gps_lat`, `gps_lon`, `gps_alt`.
 A fix the camera marked void, and 0,0 exactly, which a body with a GPS
-and no fix writes, are no position. The schema goes to 35. The step
+and no fix writes, are no position. The schema goes to 36. The step
 reads every row's head again once, but only where it adds the columns
 (`WHEN_ADDED`): a library a build of this schema wrote, and an older
 one marked back, has them filled already.
