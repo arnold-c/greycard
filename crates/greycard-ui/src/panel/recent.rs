@@ -275,30 +275,44 @@ fn checked(state: &Rc<Shared>, app: &App, worker: &Rc<Worker>, dir: &Path, there
 
 pub(crate) fn install(app: &App, state: &Rc<Shared>, worker: &Rc<Worker>) {
     app.set_recent_folders(ModelRc::from(state.borrow().views.recent.rows.clone()));
-    let (state, worker, app_weak) = (state.clone(), worker.clone(), app.as_weak());
-    app.on_recent_chosen(move |path| {
-        if let Some(app) = app_weak.upgrade() {
-            chosen(&state, &app, &worker, &path);
-        }
+    {
+        let (state, worker, app_weak) = (state.clone(), worker.clone(), app.as_weak());
+        app.on_recent_chosen(move |path| {
+            if let Some(app) = app_weak.upgrade() {
+                chosen(&state, &app, &worker, &path);
+            }
+        });
+    }
+    let (state, app_weak) = (state.clone(), app.as_weak());
+    app.on_recent_cleared(move || {
+        let Some(app) = app_weak.upgrade() else {
+            return;
+        };
+        let mut st = state.borrow_mut();
+        cleared(&mut st);
+        show(&st, &app);
     });
+}
+
+/// Clears the recent-folders list and persists the change when a settings
+/// file is configured.
+pub(crate) fn cleared(st: &mut State) {
+    match &st.window.settings_file {
+        Some(path) => {
+            st.views.recent.folders =
+                settings::Settings::change_at(path, |s| s.recent_folders.clear()).recent_folders;
+        }
+        None => st.views.recent.folders.clear(),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{by_id, click, count_id, settle, state_for, window};
+    use crate::testing::{count_id, settle, state_for, window};
 
-    fn scratch(what: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "greycard-ui-recent-{what}-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        std::fs::create_dir_all(&dir).unwrap();
-        dunce::canonicalize(&dir).unwrap()
+    fn scratch(what: &str) -> crate::testing::Scratch {
+        crate::testing::scratch_dir(&format!("ui-recent-{what}"))
     }
 
     /// A folder of one frame, which the browser lists by its name.
@@ -327,6 +341,29 @@ mod tests {
             .collect()
     }
 
+    /// The strip bar shows the active source and Clear recent folders empties
+    /// the list without closing the open folder.
+    #[test]
+    fn the_strips_bar_names_the_source_and_clear_empties_the_list() {
+        let dir = scratch("bar");
+        let (a, b) = (shoot(&dir.join("a")), shoot(&dir.join("b")));
+        let app = window(0);
+        let (state, worker) = state_for(&app, Vec::new());
+        open_folder(&state, &app, &worker, &a);
+        open_folder(&state, &app, &worker, &b);
+        settle(&app);
+        assert_eq!(count_id(&app, "StripBar::strip-source"), 1);
+        assert!(
+            crate::testing::spoken(&app, &format!("Source: {}", app.get_open_folder_name())).len()
+                == 1,
+            "the source named to a screen reader"
+        );
+        assert_eq!(listed(&app).len(), 2);
+        app.invoke_recent_cleared();
+        assert!(listed(&app).is_empty(), "the list emptied");
+        assert_eq!(app.get_open_folder_name(), "b", "the folder still open");
+    }
+
     #[test]
     fn a_folder_opened_is_named_and_goes_to_the_front_of_the_list() {
         let dir = scratch("front");
@@ -347,9 +384,9 @@ mod tests {
             listed(&app),
             [(b_s.to_string(), true), (a_s.to_string(), false)]
         );
-        // Offered from the name, once under the button: the grid's
-        // header is not on screen.
-        assert_eq!(count_id(&app, "App::folder-name"), 1);
+        // No name under the button: the filmstrip's source menu has
+        // the recent folders.
+        assert_eq!(count_id(&app, "App::folder-name"), 0);
 
         // Chosen from the list: open, and at the front again.
         chosen(&state, &app, &worker, a_s.as_ref());
@@ -358,80 +395,6 @@ mod tests {
             listed(&app),
             [(a_s.to_string(), true), (b_s.to_string(), false)]
         );
-        drop(state);
-        crate::testing::remove_dir_retry(&dir);
-    }
-
-    /// A click on the name opens the list, and the press that closes
-    /// it is not a second click that opens it again. The name is under
-    /// the button, in the left pane, and with the grid up it is still
-    /// the pane's, once: the grid's header no longer has one.
-    #[test]
-    fn a_click_on_the_name_opens_the_list() {
-        let dir = scratch("click");
-        let a = shoot(&dir.join("a"));
-        let app = window(0);
-        app.window()
-            .set_size(slint::LogicalSize::new(1200.0, 700.0));
-        let (state, worker) = state_for(&app, Vec::new());
-        open_folder(&state, &app, &worker, &a);
-        settle(&app);
-        let (at, size) = by_id(&app, "App::folder-name");
-        let (x, y) = (at.x + 8.0, at.y + size.height / 2.0);
-        assert!(!app.get_menu_up());
-        click(&app, x, y);
-        assert!(app.get_menu_up(), "the list opened");
-        click(&app, x, y);
-        assert!(!app.get_menu_up(), "the press closed it and opened nothing");
-        app.set_grid_open(true);
-        settle(&app);
-        assert_eq!(count_id(&app, "App::folder-name"), 1);
-        drop(state);
-        crate::testing::remove_dir_retry(&dir);
-    }
-
-    /// The hover text goes with the name it is over: the pane put away
-    /// under the pointer, by F7 over the grid, takes the name away,
-    /// which never hears the pointer leave, and the path must not stay
-    /// up over the sheet.
-    #[test]
-    fn the_hover_text_goes_when_the_pane_takes_its_name_away() {
-        use i_slint_backend_testing::{ElementHandle, mock_elapsed_time};
-        use slint::platform::WindowEvent;
-        let dir = scratch("tip");
-        let a = shoot(&dir.join("a"));
-        let app = window(0);
-        app.window()
-            .set_size(slint::LogicalSize::new(1200.0, 700.0));
-        let (state, worker) = state_for(&app, Vec::new());
-        open_folder(&state, &app, &worker, &a);
-        settle(&app);
-        app.set_grid_open(true);
-        settle(&app);
-        assert_eq!(count_id(&app, "App::folder-name"), 1);
-        let (at, size) = ElementHandle::find_by_element_id(&app, "App::folder-name")
-            .map(|e| (e.absolute_position(), e.size()))
-            .next()
-            .unwrap();
-        let move_to = |x: f32, y: f32| {
-            app.window().dispatch_event(WindowEvent::PointerMoved {
-                position: slint::LogicalPosition::new(x, y),
-            });
-        };
-        move_to(at.x + 8.0, at.y + size.height / 2.0);
-        mock_elapsed_time(std::time::Duration::from_millis(800));
-        slint::platform::update_timers_and_animations();
-        assert_eq!(
-            app.get_tip_text(),
-            a.to_str().unwrap(),
-            "the path after a rest"
-        );
-        crate::testing::press(&app, slint::platform::Key::F7);
-        assert!(app.get_left_hidden());
-        move_to(700.0, 400.0);
-        mock_elapsed_time(std::time::Duration::from_secs(5));
-        slint::platform::update_timers_and_animations();
-        assert_eq!(app.get_tip_text(), "", "the hover text stayed up");
         drop(state);
         crate::testing::remove_dir_retry(&dir);
     }
@@ -509,8 +472,8 @@ mod tests {
         let dir = scratch("start-view");
         let (a, b) = (shoot(&dir.join("a")), shoot(&dir.join("b")));
         let view = crate::roots::View::Branch {
-            root: dir.clone(),
-            folder: dir.clone(),
+            root: dir.to_path_buf(),
+            folder: dir.to_path_buf(),
             deep: false,
         };
         let app = window(0);

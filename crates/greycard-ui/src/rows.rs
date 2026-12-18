@@ -2415,7 +2415,13 @@ mod unreadable {
     fn rated_never_read(
         what: &str,
         n: usize,
-    ) -> (PathBuf, Vec<PathBuf>, App, Rc<crate::Shared>, Rc<Worker>) {
+    ) -> (
+        crate::testing::Scratch,
+        Vec<PathBuf>,
+        App,
+        Rc<crate::Shared>,
+        Rc<Worker>,
+    ) {
         rated_in(
             what,
             n,
@@ -2428,7 +2434,13 @@ mod unreadable {
         what: &str,
         n: usize,
         packet: Option<&[u8]>,
-    ) -> (PathBuf, Vec<PathBuf>, App, Rc<crate::Shared>, Rc<Worker>) {
+    ) -> (
+        crate::testing::Scratch,
+        Vec<PathBuf>,
+        App,
+        Rc<crate::Shared>,
+        Rc<Worker>,
+    ) {
         let dir = scratch_dir(what);
         let rated = greycard_library::fixture::Rated { packet, tag: None };
         let raws: Vec<PathBuf> = (0..n)
@@ -3004,7 +3016,13 @@ mod unreadable {
         what: &str,
         n: usize,
         sidecars: bool,
-    ) -> (PathBuf, Vec<PathBuf>, App, Rc<crate::Shared>, Rc<Worker>) {
+    ) -> (
+        crate::testing::Scratch,
+        Vec<PathBuf>,
+        App,
+        Rc<crate::Shared>,
+        Rc<Worker>,
+    ) {
         let (dir, raws, app, state, worker) = rated_never_read(what, n);
         let mut lib = greycard_library::Library::open_in_memory().unwrap();
         lib.index_folder(&dir, &mut |_| {}).unwrap();

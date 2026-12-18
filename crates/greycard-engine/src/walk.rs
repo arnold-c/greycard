@@ -17,6 +17,7 @@ use greycard_core::develop::ca::{self, CaFit, CaStats};
 use greycard_core::develop::dehaze::{self, DehazeStats};
 use greycard_core::develop::denoise;
 use greycard_core::develop::local_contrast::{LocalContrastStats, local_contrast};
+use greycard_core::develop::negative::{self, NegativeStats};
 use greycard_core::develop::retouch::Region;
 use greycard_core::develop::sharpen::{
     SharpenOptions, SharpenStats, sharpen_delta, sharpen_with_delta, sharpen_with_mask,
@@ -24,7 +25,7 @@ use greycard_core::develop::sharpen::{
 use greycard_core::develop::warp::{WarpPlacement, apply_warps};
 use greycard_core::develop::xtrans::Passes;
 use greycard_core::develop::{
-    self as core_develop, DemosaicMethod, DevelopSettings, Prepared, demosaic_prepared,
+    self as core_develop, DemosaicMethod, DevelopSettings, Prepared, demosaic_prepared_until,
     prepare_with,
 };
 use greycard_core::image::WorkingImage;
@@ -59,6 +60,7 @@ impl Input {
             Input::Picture { image, meta } => Facts::picture(
                 (image.width, image.height),
                 meta.own_white(),
+                meta.bits,
                 &meta.make,
                 &meta.model,
                 &meta.shot,
@@ -83,7 +85,8 @@ pub fn base_on_device(steps: &Steps, places: &[Place]) -> bool {
     steps.steps.iter().zip(places).any(|(s, p)| {
         *p == Place::Gpu
             && matches!(s, Step::Op(stage)
-                if stage.in_memory_on_device() && !matches!(stage, Stage::LensBlur(_)))
+                if stage.in_memory_on_device()
+                    && !matches!(stage, Stage::LensBlur(_) | Stage::Film(_)))
     })
 }
 
@@ -101,7 +104,11 @@ pub fn base_on_device(steps: &Steps, places: &[Place]) -> bool {
 /// pictures, the models' pictures, and a merge's frames are all the
 /// CPU's.
 pub fn plan(steps: &Steps, purpose: &Purpose, lent: bool) -> Vec<Place> {
-    let shader = lent && matches!(purpose, Purpose::Viewport | Purpose::Prefetch);
+    let shader = lent
+        && matches!(
+            purpose,
+            Purpose::Viewport | Purpose::Held(_) | Purpose::Prefetch
+        );
     let runs = shader || (lent && matches!(purpose, Purpose::Export(_)));
     places(steps, shader, runs, runs)
 }
@@ -184,8 +191,9 @@ pub struct Meta {
     /// path stood in for it: carried with the picture, so a walk that
     /// starts past the stand-in still says so.
     pub stood_in: Option<NoLearned>,
-    /// A picture's own white and the light its white balance shows it
-    /// at, the same at As shot; none for a raw.
+    /// The white stage's own white and the light it shows the
+    /// picture at, the same at As shot: a picture's, or a converting
+    /// Negative's positive. None where no white stage ran.
     pub picture: Option<(TempTint, TempTint)>,
     /// A monochrome sensor's raw: no white moves it, a mask's neither.
     pub monochrome: bool,
@@ -525,6 +533,17 @@ pub trait Models {
         false
     }
 
+    /// The size the film prints its frame at on the CPU, for a stage
+    /// that names none: a window's drag that planned the print on the
+    /// device asks the CPU, should the device decline or fail it, for
+    /// the quick print it would have made without one
+    /// ([`crate::film::quick`]), not the whole frame's. None (the
+    /// frame's own size) for every other walk. Asked as the CPU's
+    /// print begins, so the asker knows it was made.
+    fn film_on_cpu(&mut self) -> Option<(usize, usize)> {
+        None
+    }
+
     /// The retouch is about to ask for its fills, over `picture`: a
     /// chance to count what is ahead before the first is asked.
     fn fills_ahead(&mut self, _retouch: &Retouch, _picture: &WorkingImage) {}
@@ -601,8 +620,9 @@ pub trait Hold {
 
     /// Asked inside a stage that can stop part way and leave its
     /// picture as it was (the highlight fill, between its parts, the
-    /// learned denoiser between its tiles, the viewport's sharpen
-    /// between its submissions): whether to stop the walk there.
+    /// learned denoiser between its tiles, the Mimizan demosaic between
+    /// its bank's priors, the viewport's sharpen between its
+    /// submissions): whether to stop the walk there.
     fn give_way_inside(&self, _stage: &Stage) -> bool {
         false
     }
@@ -611,7 +631,8 @@ pub trait Hold {
     /// session its context, this walk going on on the CPU: a walk
     /// nobody waits on (a prefetch) or a file's (an export) is not
     /// worth the session's device over a failure that may be its own,
-    /// such as running out of memory on a large frame.
+    /// such as running out of memory on a large frame. A failed read
+    /// back leaves it to every walk ([`keeps_device`]).
     fn keeps_device(&self) -> bool {
         false
     }
@@ -630,11 +651,31 @@ fn on_xtrans(st: &Carried) -> bool {
     matches!(&st.buf, Buf::Mosaic(p) if p.pattern.as_ref().is_some_and(|p| p.is_xtrans()))
 }
 
-/// Whether `e`, met by a walk under `hold`, leaves the session its
-/// context.
-fn keeps_device(hold: &dyn Hold, e: &greycard_gpu::Error) -> bool {
-    hold.keeps_device() && !matches!(e, greycard_gpu::Error::Lost(_))
+/// Whether `e`, met by a walk under `hold` on `ctx`, leaves the session
+/// its context. A read back that failed short of a lost device leaves
+/// it to any walk (issue 694: one map's callback another thread
+/// dropped had put the window's develop on the CPU until a restart),
+/// the rest of the frame on the CPU, unless [`READ_BACK_TRIES`] have
+/// failed running: a device whose read backs keep failing costs every
+/// frame its run there and again here.
+fn keeps_device(
+    hold: &dyn Hold,
+    e: &greycard_gpu::Error,
+    ctx: Option<&greycard_gpu::Context>,
+) -> bool {
+    match e {
+        greycard_gpu::Error::Lost(_) => false,
+        _ if hold.keeps_device() => true,
+        greycard_gpu::Error::ReadBack(_) => {
+            ctx.is_some_and(|ctx| !ctx.is_lost() && ctx.read_back_failed() < READ_BACK_TRIES)
+        }
+        _ => false,
+    }
 }
+
+/// The read backs failed running, with none landed between, at which
+/// a walk the session waits on lets the context go.
+const READ_BACK_TRIES: u32 = 3;
 
 /// Nothing to hold and never a give-way: the viewport's walk, and the
 /// tests'.
@@ -752,6 +793,7 @@ struct Ran {
     filled: Option<Filled>,
     detail: Option<LocalContrastStats>,
     dehaze: Option<DehazeStats>,
+    negative: Option<NegativeStats>,
     sources: Vec<Patch>,
 }
 
@@ -762,6 +804,7 @@ impl Ran {
             filled: walked.filled.clone(),
             detail: walked.detail,
             dehaze: walked.dehaze,
+            negative: walked.negative,
             sources: walked.sources.clone(),
         }
     }
@@ -1212,6 +1255,14 @@ impl Kept {
         self.blurred = None;
     }
 
+    /// Let go of the picture before the sharpen where the device holds
+    /// it: the last develop's, under the Detail section as it was. A
+    /// Detail slider that moves has no more use for it.
+    pub fn forget_pre_sharpen(&mut self) {
+        self.points
+            .retain(|p| p.keep != Keep::PreSharpen || !matches!(p.buf, KeptBuf::Device(_)));
+    }
+
     /// The picture on screen rests ([`greycard_gpu::Context::at_rest`]):
     /// the lens blur's planes, kept through a drag, go where `ctx` keeps
     /// none at rest (off a discrete card).
@@ -1609,6 +1660,9 @@ pub struct Walked {
     pub filled: Option<Filled>,
     pub detail: Option<LocalContrastStats>,
     pub dehaze: Option<DehazeStats>,
+    /// The negative conversion's statistics, where the list ran it:
+    /// the base and the black and white it used.
+    pub negative: Option<NegativeStats>,
     pub sharpen: Option<SharpenStats>,
     /// The patches with the sources the retouch chose for them.
     pub sources: Vec<Patch>,
@@ -1958,26 +2012,28 @@ fn buf_size(buf: &Buf) -> (usize, usize) {
 /// on the card is let go: [`Retry::Again`]. The second, the context is
 /// told, so a picture as large goes to the CPU for a while without
 /// asking the card, and the caller runs this work there: `None`. The
-/// lens blur's prepare needs several times any other op's room, so its
-/// shortage is its own (`lens_blur`): its lens blur alone goes to the
-/// CPU for the while, and the other ops keep the card.
+/// lens blur's prepare, the film's print, and the Mimizan demosaic need
+/// several times most ops' room, so each has a shortage of its own
+/// (`own`): that op alone goes to the CPU for the while, and the other
+/// ops keep the card.
 fn short_of_memory(
     name: &str,
     e: &greycard_gpu::Error,
     (w, h): (usize, usize),
     ctx: &greycard_gpu::Context,
     retried: bool,
-    lens_blur: bool,
+    own: Own,
 ) -> Option<Retry> {
     if !retried {
         return Some(Retry::Again(format!(
             "the GPU's {name}: no room on the card for a {w}x{h} picture ({e})"
         )));
     }
-    let (wait, what) = if lens_blur {
-        (ctx.lens_blur_short_of_memory(w, h), "its lens blur")
-    } else {
-        (ctx.short_of_memory(w, h), "a picture as large")
+    let (wait, what) = match own {
+        Own::LensBlur => (ctx.lens_blur_short_of_memory(w, h), "its lens blur"),
+        Own::Film => (ctx.film_short_of_memory(w, h), "its film print"),
+        Own::Mimizan => (ctx.mimizan_short_of_memory(w, h), "its Mimizan demosaic"),
+        Own::Card => (ctx.short_of_memory(w, h), "a picture as large"),
     };
     log::warn!(
         "the GPU's {name}: no room on the card for a {w}x{h} picture, after letting go of what \
@@ -1985,6 +2041,17 @@ fn short_of_memory(
         wait.as_secs()
     );
     None
+}
+
+/// Whose shortage a card out of room for an op notes
+/// ([`short_of_memory`]).
+#[derive(Clone, Copy)]
+enum Own {
+    /// The card's, which every op at the size goes by.
+    Card,
+    LensBlur,
+    Film,
+    Mimizan,
 }
 
 fn failed(e: impl std::fmt::Display) -> Retry {
@@ -2155,6 +2222,7 @@ fn attempt(
         filled: ran.filled,
         detail: ran.detail,
         dehaze: ran.dehaze,
+        negative: ran.negative,
         sharpen: None,
         sources: ran.sources,
         unmade: None,
@@ -2332,6 +2400,7 @@ fn attempt(
                             | Stage::Lens(_)
                             | Stage::Defringe(_)
                             | Stage::LensBlur(_)
+                            | Stage::Film(_)
                     )
                 );
                 let size = buf_size(&st.buf);
@@ -2348,37 +2417,45 @@ fn attempt(
                 );
                 match run {
                     Ok(()) => i = end,
-                    // Asked to give way inside the run (the sharpen,
-                    // between its submissions): the picture as it was,
+                    // Asked to give way inside the run (the sharpen
+                    // between its submissions, Mimizan between its
+                    // priors): the picture as it was,
                     // and the points the run kept before it.
                     Err(greycard_gpu::Error::GaveWay) => {
                         return Err(Retry::Stop(Stopped::GaveWay(steps_name(steps, i))));
                     }
                     // The CA, the demosaic, the denoise, the lens, the
-                    // defringe, and the lens blur read a picture still in
-                    // hand: their run again on the CPU is the stage
-                    // itself.
+                    // defringe, the lens blur, and the film read a picture
+                    // still in hand: their run again on the CPU is the
+                    // stage itself.
                     Err(e) if inline => {
                         let Step::Op(stage) = step else {
                             unreachable!()
                         };
                         // The demosaic's working set is made for its
                         // run and is the largest of any op's, and the
-                        // denoise's, the defringe's, the lens blur's, and
-                        // the X-Trans CA's are made for their runs too.
+                        // denoise's, the defringe's, the lens blur's, the
+                        // film's, and the X-Trans CA's are made for their
+                        // runs too.
                         let own = matches!(
                             stage,
                             Stage::Demosaic(..)
                                 | Stage::Denoise(_)
                                 | Stage::Defringe(_)
                                 | Stage::LensBlur(_)
+                                | Stage::Film(_)
                         ) || (matches!(stage, Stage::Ca(_)) && on_xtrans(&st));
                         // Short of room: tried once more, else this
                         // stage on the CPU and the context kept.
                         if matches!(e, greycard_gpu::Error::OutOfMemory { .. }) {
-                            let lens_blur = matches!(stage, Stage::LensBlur(_));
+                            let own = match stage {
+                                Stage::LensBlur(_) => Own::LensBlur,
+                                Stage::Film(_) => Own::Film,
+                                Stage::Demosaic(DemosaicMethod::Mimizan, _) => Own::Mimizan,
+                                _ => Own::Card,
+                            };
                             if let Some(retry) =
-                                short_of_memory(stage.name(), &e, size, ctx, retried, lens_blur)
+                                short_of_memory(stage.name(), &e, size, ctx, retried, own)
                             {
                                 return Err(retry);
                             }
@@ -2398,7 +2475,9 @@ fn attempt(
                     // the CPU and the context kept.
                     Err(e @ greycard_gpu::Error::OutOfMemory { .. }) => {
                         let name = steps_name(steps, i);
-                        if let Some(retry) = short_of_memory(name, &e, size, ctx, retried, false) {
+                        if let Some(retry) =
+                            short_of_memory(name, &e, size, ctx, retried, Own::Card)
+                        {
                             return Err(retry);
                         }
                         ctx.release();
@@ -2415,7 +2494,7 @@ fn attempt(
                             keep_context: true,
                         });
                     }
-                    Err(e) if keeps_device(hold, &e) => {
+                    Err(e) if keeps_device(hold, &e, Some(ctx)) => {
                         log::warn!(
                             "the GPU's {}: {e}; this frame on the CPU",
                             steps_name(steps, i)
@@ -2496,8 +2575,8 @@ fn steps_name(steps: &Steps, i: usize) -> &'static str {
 /// after it the plan puts there, and the keeps between them.
 fn run_end(steps: &Steps, plan: &[Place], i: usize) -> usize {
     let mut end = i + 1;
-    // The CA, the demosaic, the denoise, the lens, the defringe, and
-    // the lens blur run on pictures in memory, one at a time.
+    // The CA, the demosaic, the denoise, the lens, the defringe, the
+    // lens blur, and the film run on pictures in memory, one at a time.
     if matches!(
         steps.steps[i],
         Step::Op(
@@ -2507,6 +2586,7 @@ fn run_end(steps: &Steps, plan: &[Place], i: usize) -> usize {
                 | Stage::Lens(_)
                 | Stage::Defringe(_)
                 | Stage::LensBlur(_)
+                | Stage::Film(_)
         )
     ) {
         return end;
@@ -2526,6 +2606,7 @@ fn run_end(steps: &Steps, plan: &[Place], i: usize) -> usize {
                 | Stage::Lens(_)
                 | Stage::Defringe(_)
                 | Stage::LensBlur(_)
+                | Stage::Film(_)
                 | Stage::Finish(_),
             ) => {
                 break;
@@ -2626,12 +2707,15 @@ thread_local! {
 /// `method`'s device version on `prepared`'s mosaic, the dual's
 /// threshold as the reference's demosaic takes it (the measured
 /// noise's, through the gains); [`greycard_gpu::Error::Unsupported`]
-/// for a method with none, or a frame with no mosaic.
+/// for a method with none, or a frame with no mosaic. Mimizan asks
+/// `give_way` between its parts, as on the CPU, and a yes is
+/// [`greycard_gpu::Error::GaveWay`].
 fn demosaic_on_device(
     ctx: &greycard_gpu::Context,
     method: DemosaicMethod,
     prepared: &Prepared,
     settings: &DevelopSettings,
+    give_way: &dyn Fn() -> bool,
 ) -> greycard_gpu::Result<Vec<f32>> {
     let Some(pattern) = prepared.pattern.as_ref() else {
         return Err(greycard_gpu::Error::Unsupported(
@@ -2652,6 +2736,9 @@ fn demosaic_on_device(
         }
         DemosaicMethod::Markesteijn3 => {
             ctx.demosaic_markesteijn(samples, w, h, pattern, Passes::Three)
+        }
+        DemosaicMethod::Mimizan => {
+            ctx.demosaic_mimizan_until(samples, w, h, pattern, Some(prepared.gains), give_way)
         }
         m => Err(greycard_gpu::Error::Unsupported(format!(
             "{} has no device version",
@@ -2725,7 +2812,7 @@ fn device_failed(
                 ctx.release();
             }
         }
-        e if keeps_device(hold, &e) => {
+        e if keeps_device(hold, &e, gpu.as_ref()) => {
             log::warn!("the GPU's {name}: {e}; this frame on the CPU");
             if let Some(ctx) = gpu.as_ref() {
                 ctx.release();
@@ -2749,30 +2836,35 @@ fn device_failed(
 /// reference's on the CPU. A profiled denoise in `settings` keeps it
 /// on the CPU, where the reference runs the two together. A device
 /// that declines or fails leaves this demosaic to the CPU, and its
-/// error to the walk, in `lent`.
+/// error to the walk, in `lent`. `stop` is asked part way through a
+/// demosaic that can stop there: None when it said yes.
 fn plain_for_pair(
     lent: Option<&mut Lent>,
     prepared: &Prepared,
     settings: &DevelopSettings,
-) -> greycard_core::error::Result<Vec<f32>> {
+    stop: &dyn Fn() -> bool,
+) -> greycard_core::error::Result<Option<Vec<f32>>> {
     if let Some(lent) = lent.filter(|_| settings.denoise.is_none()) {
-        match demosaic_on_device(lent.ctx, prepared.demosaic, prepared, settings) {
+        match demosaic_on_device(lent.ctx, prepared.demosaic, prepared, settings, stop) {
             Ok(rgb) => {
                 lent.ran = true;
-                return Ok(rgb);
+                return Ok(Some(rgb));
             }
+            // The walk's give-way, not the device's failure.
+            Err(greycard_gpu::Error::GaveWay) => return Ok(None),
             Err(greycard_gpu::Error::Unsupported(why)) => {
                 on_the_cpu("learned pair's plain demosaic", &why);
             }
             Err(e) => lent.failed = Some(e),
         }
     }
-    demosaic_prepared(prepared, settings).map(|(rgb, _, _)| rgb)
+    demosaic_prepared_until(prepared, settings, stop).map(|made| made.map(|(rgb, _, _)| rgb))
 }
 
 /// A stage on the CPU; the learned denoiser asks `hold` between its
-/// tiles whether to give way, and its pair's plain demosaic runs on
-/// the device where one is `lent`.
+/// tiles whether to give way, the Mimizan demosaic before each of its
+/// priors, and the learned pair's plain demosaic runs on the device
+/// where one is `lent`.
 fn cpu_op(
     stage: &Stage,
     input: &Input,
@@ -2837,12 +2929,13 @@ fn cpu_op(
                 unreachable!("the CA is the mosaic's")
             };
             let pattern = prepared.pattern.as_ref().expect("a CA is a mosaic's");
-            let (samples, fit) = ca::fit_ca(
+            let (samples, fit) = ca::fit_ca_knowing(
                 &prepared.samples,
                 prepared.width,
                 prepared.height,
                 pattern,
                 options,
+                prepared.noise_model().as_ref(),
             )
             .map_err(failed)?;
             prepared.samples = samples;
@@ -2874,7 +2967,10 @@ fn cpu_op(
                 denoise: None,
                 ..st.settings.clone()
             };
-            let (rgb, _, _) = demosaic_prepared(&prepared, &settings).map_err(failed)?;
+            let stop = || hold.give_way_inside(stage);
+            let (rgb, _, _) = demosaic_prepared_until(&prepared, &settings, &stop)
+                .map_err(failed)?
+                .ok_or(Retry::Stop(Stopped::GaveWay(stage.name())))?;
             st.buf = Buf::Camera { prepared, rgb };
         }
         Stage::Bin(bin) => {
@@ -2926,7 +3022,9 @@ fn cpu_op(
             // The network is the demosaic: the one the edit chose gave
             // way to nothing.
             st.meta.gave_way = None;
-            let plain = plain_for_pair(lent, &prepared, &st.settings).map_err(failed)?;
+            let plain = plain_for_pair(lent, &prepared, &st.settings, &stop)
+                .map_err(failed)?
+                .ok_or(Retry::Stop(Stopped::GaveWay(stage.name())))?;
             st.buf = Buf::CameraPair {
                 prepared,
                 network,
@@ -3045,6 +3143,14 @@ fn cpu_op(
             st.meta.bin = *bin;
             st.buf = Buf::Working(Arc::new(greycard_render::reduce::reduce(&image, *bin)));
         }
+        Stage::ReduceHeld(factor) => {
+            let image = working(&mut st.buf);
+            st.meta.bin = *factor as usize;
+            st.buf = Buf::Working(Arc::new(greycard_render::reduce::reduce_to_cover(
+                &image,
+                *factor as usize,
+            )));
+        }
         Stage::Lens(corrections) => match &mut st.buf {
             // In camera space, before the move into the working space:
             // a merge's frame. The corrections are linear in the
@@ -3116,6 +3222,11 @@ fn cpu_op(
         Stage::LocalContrast(options) => {
             let mut image = owned(working(&mut st.buf));
             walked.detail = Some(local_contrast(&mut image, options, st.meta.clip_level));
+            st.buf = Buf::Working(Arc::new(image));
+        }
+        Stage::Negative(options) => {
+            let mut image = owned(working(&mut st.buf));
+            walked.negative = Some(negative::negative(&mut image, options));
             st.buf = Buf::Working(Arc::new(image));
         }
         Stage::Dehaze(options) => {
@@ -3191,6 +3302,17 @@ fn cpu_op(
             let image = owned(working(&mut st.buf));
             let asked = Stage::Film(stage.clone());
             let give_way = || hold.give_way_inside(&asked);
+            // A drag's print the device was to make at the frame's size,
+            // here after it declined or failed: the quick one, as the
+            // drag would have had without a device.
+            let quick = match stage.size {
+                None => models.film_on_cpu().map(|size| crate::film::FilmStage {
+                    size: Some(size),
+                    ..stage.clone()
+                }),
+                Some(_) => None,
+            };
+            let stage = quick.as_ref().unwrap_or(stage);
             match crate::film::apply(image, stage, &give_way).map_err(failed)? {
                 crate::film::Applied::Printed(print) => {
                     st.buf = Buf::Working(Arc::new(print));
@@ -3265,27 +3387,21 @@ fn device_run(
             // A frame with headroom is measured on the mosaic it makes
             // without it, and corrected by that fit. The reference is
             // let go only once the device has corrected: a device that
-            // declines or fails leaves it for the CPU's run.
-            let (samples, stats) = match prepared.ca_reference.as_ref() {
-                Some(reference) => {
-                    let measured = reference.mosaic(&prepared.samples);
-                    ctx.correct_ca_measured_on(
-                        &prepared.samples,
-                        &measured,
-                        prepared.width,
-                        prepared.height,
-                        &pattern,
-                        options,
-                    )?
-                }
-                None => ctx.correct_ca(
-                    &prepared.samples,
-                    prepared.width,
-                    prepared.height,
-                    &pattern,
-                    options,
-                )?,
-            };
+            // declines or fails leaves it for the CPU's run. An X-Trans
+            // frame's guards read the noise the prepare measured.
+            let measured = prepared
+                .ca_reference
+                .as_ref()
+                .map(|r| r.mosaic(&prepared.samples));
+            let (samples, stats) = ctx.correct_ca_knowing(
+                &prepared.samples,
+                measured.as_deref(),
+                prepared.width,
+                prepared.height,
+                &pattern,
+                options,
+                prepared.noise_model().as_ref(),
+            )?;
             prepared.samples = samples;
             prepared.ca_reference = None;
             prepared.chromatic_aberration = Some(stats);
@@ -3294,12 +3410,13 @@ fn device_run(
             places.push(Place::Gpu);
             return Ok(());
         }
-        Step::Op(Stage::Demosaic(method, _)) => {
+        Step::Op(stage @ Stage::Demosaic(method, _)) => {
             let Buf::Mosaic(prepared) = &st.buf else {
                 unreachable!("the demosaic is the mosaic's")
             };
             let started = Instant::now();
-            let rgb = demosaic_on_device(ctx, *method, prepared, &st.settings)?;
+            let give_way = || hold.give_way_inside(stage);
+            let rgb = demosaic_on_device(ctx, *method, prepared, &st.settings, &give_way)?;
             let Buf::Mosaic(prepared) =
                 std::mem::replace(&mut st.buf, Buf::Working(Arc::new(WorkingImage::new(0, 0))))
             else {
@@ -3427,6 +3544,27 @@ fn device_run(
             places.push(Place::Gpu);
             return Ok(());
         }
+        Step::Op(asked @ Stage::Film(stage)) => {
+            let started = Instant::now();
+            let Buf::Working(input) = &st.buf else {
+                return Err(greycard_gpu::Error::Unsupported(
+                    "a film of a picture not in memory".into(),
+                ));
+            };
+            let give_way = || hold.give_way_inside(asked);
+            match crate::film::apply_on_device(ctx, input, stage, &give_way)? {
+                crate::film::Applied::Printed(print) => {
+                    st.buf = Buf::Working(Arc::new(print));
+                    st.meta.source = Source::Film;
+                }
+                crate::film::Applied::GaveWay => return Err(greycard_gpu::Error::GaveWay),
+            }
+            walked
+                .seconds
+                .push(("film", started.elapsed().as_secs_f64()));
+            places.push(Place::Gpu);
+            return Ok(());
+        }
         _ => {}
     }
     let shader = matches!(
@@ -3436,7 +3574,8 @@ fn device_run(
     // An export's run: its picture is read back for the CPU's finish,
     // and nothing of it is kept on the device past the run: no upload,
     // no point, and no working set of a size the context did not hold.
-    // So is a run the film follows, which is the CPU's.
+    // So is a run the film follows, which reads a picture in memory
+    // wherever it runs.
     let download = matches!(
         steps.steps[end.min(steps.steps.len())..]
             .iter()
@@ -3946,6 +4085,7 @@ mod tests {
     use std::cell::Cell;
 
     use greycard_core::develop::defringe::defringe;
+    use greycard_core::develop::demosaic_prepared;
     use greycard_core::raw::{
         Calibration, CfaColor, CfaPattern, LevelPattern, Levels, Samples, SensorLayout,
     };
@@ -5048,6 +5188,81 @@ mod tests {
         );
     }
 
+    /// The viewport's walk over a read back that fails short of a lost
+    /// device (issue 694): the frame finishes on the CPU with the
+    /// reference's base, the context kept, and the next develop's
+    /// demosaic is the device's again.
+    #[test]
+    fn a_failed_read_back_keeps_the_device_for_the_next_develop() {
+        let Some(mut gpu) = device() else {
+            return;
+        };
+        let input = Input::Raw(frame_of(64, 48, [1.0, 1.0]));
+        let mut e = Edit::default();
+        e.lens.chromatic_aberration = false;
+        let steps = stages::stages(&e, &Purpose::Viewport, &input.facts(0), None);
+        let at = steps
+            .steps
+            .iter()
+            .position(|s| matches!(s, Step::Op(Stage::Demosaic(..))))
+            .unwrap();
+        let places = plan(&steps, &Purpose::Viewport, true);
+        assert_eq!(places[at], Place::Gpu);
+        let go = |kept: &mut Kept, gpu: &mut Option<greycard_gpu::Context>| {
+            walk(&steps, &places, &input, kept, &mut NoModels, gpu, &NoHold)
+                .expect("the develop goes on")
+        };
+        let mut reference = Kept::new();
+        walk_cpu(&e, &Purpose::Viewport, &input, 0, &mut reference);
+        for _ in 0..READ_BACK_TRIES {
+            gpu.as_ref().unwrap().fail_read_backs(1);
+            let mut kept = Kept::new();
+            let failed = go(&mut kept, &mut gpu);
+            assert!(gpu.is_some(), "the device is kept");
+            assert_eq!(failed.places[at], Place::Cpu);
+            assert!(
+                kept.picture(Keep::Base).unwrap().data
+                    == reference.picture(Keep::Base).unwrap().data
+            );
+            // A read back that lands between failures starts the count
+            // again.
+            let next = go(&mut Kept::new(), &mut gpu);
+            assert_eq!(
+                next.places[at],
+                Place::Gpu,
+                "the next develop's on the card"
+            );
+        }
+    }
+
+    /// Read backs that keep failing, with none landed between, let the
+    /// context go at the [`READ_BACK_TRIES`]th, as a lost device does.
+    #[test]
+    fn read_backs_failing_running_let_the_device_go() {
+        let Some(mut gpu) = device() else {
+            return;
+        };
+        let input = Input::Raw(frame_of(64, 48, [1.0, 1.0]));
+        let mut e = Edit::default();
+        e.lens.chromatic_aberration = false;
+        let steps = stages::stages(&e, &Purpose::Viewport, &input.facts(0), None);
+        let places = plan(&steps, &Purpose::Viewport, true);
+        gpu.as_ref().unwrap().fail_read_backs(u32::MAX);
+        for tried in 1..=READ_BACK_TRIES {
+            walk(
+                &steps,
+                &places,
+                &input,
+                &mut Kept::new(),
+                &mut NoModels,
+                &mut gpu,
+                &NoHold,
+            )
+            .expect("the develop goes on");
+            assert_eq!(gpu.is_some(), tried < READ_BACK_TRIES, "after {tried}");
+        }
+    }
+
     /// A device that declines a headroom frame's CA (a side past what
     /// it takes with the CA's border: 16376 + 16 is over the 16384 any
     /// device is asked for) leaves the reference to the CPU's run: the
@@ -5356,6 +5571,244 @@ mod tests {
         let aplan = plan(&again, &Purpose::Viewport, true);
         assert!(kept.picture(Keep::Developed).is_some());
         assert!(kept.starts_past(&again, &aplan, developed - 1));
+    }
+
+    /// The film runs on a device where the walk has one: the export's
+    /// plan puts it there, it runs there, and its print is the CPU
+    /// walk's within the film's device tolerance
+    /// (`film::tests::assert_device_print`).
+    /// The steps and their keys are the CPU walk's: no kept point or
+    /// stored key changes with where the film ran.
+    #[test]
+    fn the_film_runs_on_a_device_where_there_is_one() {
+        let pack = crate::film::use_made_pack();
+        let Some(mut gpu) = device() else {
+            return;
+        };
+        let input = Input::Raw(frame());
+        let mut on = edit();
+        on.lens.defringe = false;
+        on.film.enabled = true;
+        on.film.negative = crate::film::default_negative(&pack).unwrap();
+        on.film.paper = crate::film::default_paper(&pack, &on.film.negative).unwrap();
+        on.film.base = Some(-0.5);
+        let purpose = Purpose::Export(Box::default());
+        let cpu = walk_cpu(&on, &purpose, &input, 0, &mut Kept::new());
+        let steps = stages::stages(&on, &purpose, &input.facts(0), None);
+        let at = steps
+            .steps
+            .iter()
+            .position(|s| matches!(s, Step::Op(Stage::Film(_))))
+            .expect("the film is a step");
+        let lent = plan(&steps, &purpose, true);
+        assert_eq!(lent[at], Place::Gpu);
+        let walked = walk(
+            &steps,
+            &lent,
+            &input,
+            &mut Kept::new(),
+            &mut NoModels,
+            &mut gpu,
+            &NoHold,
+        )
+        .expect("the export walks");
+        assert_eq!(walked.places[at], Place::Gpu);
+        assert_eq!(walked.meta.source, Source::Film);
+        let Step::Op(Stage::Film(stage)) = &steps.steps[at] else {
+            unreachable!()
+        };
+        let mut plain = on.clone();
+        plain.film.enabled = false;
+        let developed = walk_cpu(&plain, &purpose, &input, 0, &mut Kept::new());
+        crate::film::tests::assert_device_print(
+            &pack,
+            stage,
+            &picture(&developed),
+            &picture(&walked),
+            &picture(&cpu),
+        );
+    }
+
+    /// An edit with the film on, on greycard-film's made pack.
+    fn film_edit() -> Edit {
+        let pack = crate::film::use_made_pack();
+        let mut on = edit();
+        on.lens.defringe = false;
+        on.film.enabled = true;
+        on.film.negative = crate::film::default_negative(&pack).unwrap();
+        on.film.paper = crate::film::default_paper(&pack, &on.film.negative).unwrap();
+        on.film.base = Some(-0.5);
+        on
+    }
+
+    /// The film's steps for an export of `input`, the film's place among
+    /// them, and a plan with the film alone on the device.
+    fn film_alone(e: &Edit, input: &Input) -> (Steps, usize, Vec<Place>) {
+        let steps = stages::stages(e, &Purpose::Export(Box::default()), &input.facts(0), None);
+        let at = steps
+            .steps
+            .iter()
+            .position(|s| matches!(s, Step::Op(Stage::Film(_))))
+            .expect("the film is a step");
+        let mut plan = vec![Place::Cpu; steps.steps.len()];
+        plan[at] = Place::Gpu;
+        (steps, at, plan)
+    }
+
+    /// A card out of room for the film's print steps down as the lens
+    /// blur's does: tried once more, then the CPU's print, the
+    /// reference's to the bit, with the device kept; and the shortage is
+    /// the film's own, so the next walk at that size prints on the CPU
+    /// without asking the card (the card still failing every ask, and
+    /// none counted), while every other op it has stays there.
+    #[test]
+    fn a_card_out_of_memory_for_the_film_steps_down_alone() {
+        let e = film_edit();
+        let Some(mut gpu) = device() else {
+            return;
+        };
+        let count = uncaptured(gpu.as_ref().unwrap());
+        // Large enough for the CA, which runs nowhere below its least
+        // side, to be on the card.
+        let input = Input::Raw(frame_of(320, 240, [1.0, 1.0]));
+        let purpose = Purpose::Export(Box::default());
+        let reference = walk_cpu(&e, &purpose, &input, 0, &mut Kept::new());
+        let (steps, at, alone) = film_alone(&e, &input);
+        let ctx = gpu.as_ref().unwrap();
+        ctx.fail_memory_from(Some(1));
+        ctx.hold_shortage();
+        let go = |plan: &[Place], gpu: &mut Option<greycard_gpu::Context>| {
+            walk(
+                &steps,
+                plan,
+                &input,
+                &mut Kept::new(),
+                &mut NoModels,
+                gpu,
+                &NoHold,
+            )
+            .expect("the develop goes on")
+        };
+        let short = go(&alone, &mut gpu);
+        assert!(gpu.is_some(), "the device is kept");
+        assert_eq!(short.places[at], Place::Cpu);
+        assert!(picture(&short).data == picture(&reference).data);
+        let ctx = gpu.as_ref().unwrap();
+        assert_eq!(ctx.memory_failures(), 2, "the card is tried once more");
+        assert!(!ctx.is_lost());
+
+        // Held back without asking: the card would fail an ask.
+        let held = go(&alone, &mut gpu);
+        assert_eq!(held.places[at], Place::Cpu);
+        assert!(picture(&held).data == picture(&reference).data);
+        let ctx = gpu.as_ref().unwrap();
+        assert_eq!(ctx.memory_failures(), 2, "the card is not asked");
+
+        // The card's room back: the film held back, the other ops on
+        // the card.
+        ctx.fail_memory_from(None);
+        let lent = plan(&steps, &purpose, true);
+        assert_eq!(lent[at], Place::Gpu);
+        let others: Vec<usize> = (0..lent.len())
+            .filter(|&j| j != at && lent[j] == Place::Gpu)
+            .collect();
+        assert!(!others.is_empty(), "the walk has other ops on the card");
+        let walked = go(&lent, &mut gpu);
+        assert_eq!(walked.places[at], Place::Cpu, "the film held back");
+        for j in others {
+            assert_eq!(walked.places[j], Place::Gpu, "step {j} keeps the card");
+        }
+        assert_eq!(gpu.as_ref().unwrap().memory_failures(), 2);
+        assert_eq!(count.load(std::sync::atomic::Ordering::SeqCst), 0);
+    }
+
+    /// A card whose free memory is short of the film's peak declines the
+    /// print before anything is made for it: the CPU's print, the
+    /// reference's to the bit, for that frame alone, nothing noted, and
+    /// the next frame with the room on the card.
+    #[test]
+    fn a_card_short_of_the_films_peak_declines_it_for_the_frame() {
+        let e = film_edit();
+        let Some(mut gpu) = device() else {
+            return;
+        };
+        let input = Input::Raw(frame());
+        let purpose = Purpose::Export(Box::default());
+        let reference = walk_cpu(&e, &purpose, &input, 0, &mut Kept::new());
+        let (steps, at, alone) = film_alone(&e, &input);
+        let go = |gpu: &mut Option<greycard_gpu::Context>| {
+            walk(
+                &steps,
+                &alone,
+                &input,
+                &mut Kept::new(),
+                &mut NoModels,
+                gpu,
+                &NoHold,
+            )
+            .expect("the develop goes on")
+        };
+        crate::ai::set_free_by_test(Some(vec![Some(0)]));
+        let short = go(&mut gpu);
+        crate::ai::set_free_by_test(Some(vec![Some(u64::MAX)]));
+        let roomy = go(&mut gpu);
+        crate::ai::set_free_by_test(None);
+        assert!(gpu.is_some(), "the device is kept");
+        assert_eq!(short.places[at], Place::Cpu);
+        assert!(picture(&short).data == picture(&reference).data);
+        assert_eq!(gpu.as_ref().unwrap().memory_failures(), 0);
+        assert_eq!(roomy.places[at], Place::Gpu, "the next frame's on the card");
+    }
+
+    /// A hold that loses the device part way through the film's print:
+    /// at its `at`th ask inside a stage.
+    struct LoseDevice {
+        device: greycard_gpu::wgpu::Device,
+        asked: std::cell::Cell<usize>,
+        at: usize,
+    }
+
+    impl Hold for LoseDevice {
+        fn give_way_inside(&self, _stage: &Stage) -> bool {
+            self.asked.set(self.asked.get() + 1);
+            if self.asked.get() == self.at {
+                self.device.destroy();
+            }
+            false
+        }
+    }
+
+    /// A device lost part way through the film's print: the CPU's print,
+    /// the reference's to the bit, and the context let go.
+    #[test]
+    fn a_device_lost_mid_print_leaves_the_cpus_print() {
+        let e = film_edit();
+        let Some(mut gpu) = device() else {
+            return;
+        };
+        let input = Input::Raw(frame());
+        let purpose = Purpose::Export(Box::default());
+        let reference = walk_cpu(&e, &purpose, &input, 0, &mut Kept::new());
+        let (steps, at, alone) = film_alone(&e, &input);
+        let hold = LoseDevice {
+            device: gpu.as_ref().unwrap().device().clone(),
+            asked: std::cell::Cell::new(0),
+            at: 40,
+        };
+        let walked = walk(
+            &steps,
+            &alone,
+            &input,
+            &mut Kept::new(),
+            &mut NoModels,
+            &mut gpu,
+            &hold,
+        )
+        .expect("the develop goes on");
+        assert!(hold.asked.get() > hold.at, "lost part way, not before");
+        assert!(gpu.is_none(), "a lost device's context goes");
+        assert_eq!(walked.places[at], Place::Cpu);
+        assert!(picture(&walked).data == picture(&reference).data);
     }
 
     /// The effects run on a device: in an export, before the sharpen
@@ -6399,15 +6852,20 @@ mod tests {
             let mut settings = Edit::default().settings(&greycard_edit_io::Stores::user());
             settings.denoise = None;
             let prepared = core_develop::prepare_before_ca(&frame, &settings, false).unwrap();
-            let device = demosaic_on_device(&ctx, prepared.demosaic, &prepared, &settings)
-                .expect("the frame's demosaic has a device version");
+            let device =
+                demosaic_on_device(&ctx, prepared.demosaic, &prepared, &settings, &|| false)
+                    .expect("the frame's demosaic has a device version");
             let mut lent = Lent::new(&ctx);
-            let plain = plain_for_pair(Some(&mut lent), &prepared, &settings).unwrap();
+            let plain = plain_for_pair(Some(&mut lent), &prepared, &settings, &|| false)
+                .unwrap()
+                .unwrap();
             assert!(lent.ran, "the device declined (X-Trans: {xtrans})");
             assert!(lent.failed.is_none());
             assert!(same_bits(&plain, &device), "X-Trans: {xtrans}");
             if xtrans {
-                let cpu = plain_for_pair(None, &prepared, &settings).unwrap();
+                let cpu = plain_for_pair(None, &prepared, &settings, &|| false)
+                    .unwrap()
+                    .unwrap();
                 assert!(
                     same_bits(&plain, &cpu),
                     "the device's is not the reference's"
@@ -6420,11 +6878,184 @@ mod tests {
             if denoised.denoise.is_some() {
                 let want = demosaic_prepared(&prepared, &denoised).unwrap().0;
                 let mut lent = Lent::new(&ctx);
-                let got = plain_for_pair(Some(&mut lent), &prepared, &denoised).unwrap();
+                let got = plain_for_pair(Some(&mut lent), &prepared, &denoised, &|| false)
+                    .unwrap()
+                    .unwrap();
                 assert!(!lent.ran);
                 assert!(same_bits(&got, &want), "X-Trans: {xtrans}");
             }
         }
+    }
+
+    /// The walk's Mimizan on the device is the reference's within the
+    /// device's tolerance (greycard-gpu's tests hold it, 2e-4), under
+    /// the frame's own gains: made without them it is past it.
+    #[test]
+    fn the_walk_s_mimizan_on_the_device_is_the_reference_s() {
+        let Some(Some(ctx)) = device() else {
+            return;
+        };
+        let frame = frame_on(CfaPattern::xtrans().shifted(2, 1), 120, 96, [1.0, 1.0]);
+        let settings = DevelopSettings {
+            demosaic: DemosaicMethod::Mimizan,
+            denoise: None,
+            ..Edit::default().settings(&greycard_edit_io::Stores::user())
+        };
+        let prepared = core_develop::prepare_before_ca(&frame, &settings, false).unwrap();
+        assert_eq!(prepared.demosaic, DemosaicMethod::Mimizan);
+        let device =
+            demosaic_on_device(&ctx, prepared.demosaic, &prepared, &settings, &|| false).unwrap();
+        let cpu = demosaic_prepared(&prepared, &settings).unwrap().0;
+        let apart = |a: &[f32]| {
+            a.iter()
+                .zip(&cpu)
+                .map(|(a, b)| (a - b).abs() / b.max(1.0))
+                .fold(0.0, f32::max)
+        };
+        assert_eq!(device.len(), cpu.len());
+        assert!(apart(&device) <= 2e-4, "{} apart", apart(&device));
+        let pattern = prepared.pattern.as_ref().unwrap();
+        let (w, h) = (prepared.width, prepared.height);
+        let unbalanced = ctx
+            .demosaic_mimizan(&prepared.samples, w, h, pattern, None)
+            .unwrap();
+        assert!(apart(&unbalanced) > 2e-4, "the gains change nothing here");
+    }
+
+    /// A card out of memory for the Mimizan demosaic is asked once more,
+    /// then the CPU makes it, the reference's to the bit, and the same
+    /// size again does not ask. The shortage is Mimizan's: another
+    /// demosaic as large keeps the card.
+    #[test]
+    fn a_card_out_of_memory_for_mimizan_keeps_the_other_ops() {
+        let Some(mut gpu) = device() else {
+            return;
+        };
+        let (w, h) = (96, 66);
+        let input = Input::Raw(frame_on(CfaPattern::xtrans(), w, h, [1.0, 1.0]));
+        let purpose = Purpose::Export(Box::default());
+        // The demosaic alone on the card: the rest asks it nothing.
+        let go = |demosaic, gpu: &mut Option<greycard_gpu::Context>, lent: bool| {
+            let edit = Edit {
+                demosaic,
+                ..Edit::default()
+            };
+            let steps = stages::stages(&edit, &purpose, &input.facts(0), None);
+            let plan: Vec<Place> = steps
+                .steps
+                .iter()
+                .map(|s| match s {
+                    Step::Op(Stage::Demosaic(..)) if lent => Place::Gpu,
+                    _ => Place::Cpu,
+                })
+                .collect();
+            let at = steps
+                .steps
+                .iter()
+                .position(|s| matches!(s, Step::Op(Stage::Demosaic(..))))
+                .expect("a demosaic");
+            let walked = walk(
+                &steps,
+                &plan,
+                &input,
+                &mut Kept::new(),
+                &mut NoModels,
+                gpu,
+                &NoHold,
+            )
+            .expect("the develop goes on");
+            let place = walked.places[at];
+            (walked, place)
+        };
+        use greycard_edit::Demosaic::{Markesteijn3, Mimizan};
+        let (reference, _) = go(Mimizan, &mut gpu, false);
+        assert_eq!(go(Mimizan, &mut gpu, true).1, Place::Gpu);
+        let ctx = gpu.as_ref().unwrap();
+        ctx.fail_memory_from(Some(1));
+        ctx.hold_shortage();
+        for _ in 0..2 {
+            let (short, place) = go(Mimizan, &mut gpu, true);
+            assert_eq!(place, Place::Cpu);
+            assert!(picture(&short).data == picture(&reference).data);
+            let failures = gpu.as_ref().expect("the device is kept").memory_failures();
+            assert_eq!(failures, 2, "asked once more, and not again");
+        }
+        gpu.as_ref().unwrap().fail_memory_from(None);
+        assert_eq!(go(Mimizan, &mut gpu, true).1, Place::Cpu, "held back");
+        assert_eq!(go(Markesteijn3, &mut gpu, true).1, Place::Gpu);
+    }
+
+    /// Mimizan on the device gives way to a newer request between its
+    /// bank's priors: the walk stops there, asking no more, and does not
+    /// make the demosaic again on the CPU. The device is kept, and the
+    /// next walk's Mimizan runs on it.
+    #[test]
+    fn a_mimizan_on_the_device_gives_way_inside() {
+        let Some(mut gpu) = device() else {
+            return;
+        };
+        let input = Input::Raw(frame_on(CfaPattern::xtrans(), 120, 96, [1.0, 1.0]));
+        let purpose = Purpose::Export(Box::default());
+        let edit = Edit {
+            demosaic: greycard_edit::Demosaic::Mimizan,
+            ..Edit::default()
+        };
+        let steps = stages::stages(&edit, &purpose, &input.facts(0), None);
+        let plan: Vec<Place> = steps
+            .steps
+            .iter()
+            .map(|s| match s {
+                Step::Op(Stage::Demosaic(..)) => Place::Gpu,
+                _ => Place::Cpu,
+            })
+            .collect();
+        let at = steps
+            .steps
+            .iter()
+            .position(|s| matches!(s, Step::Op(Stage::Demosaic(..))))
+            .expect("a demosaic");
+        // Yes at the third ask: after the search and the first prior.
+        struct Third(Cell<usize>);
+        impl Hold for Third {
+            fn give_way_inside(&self, stage: &Stage) -> bool {
+                if !matches!(stage, Stage::Demosaic(DemosaicMethod::Mimizan, _)) {
+                    return false;
+                }
+                self.0.set(self.0.get() + 1);
+                self.0.get() == 3
+            }
+        }
+        let hold = Third(Cell::new(0));
+        let mut kept = Kept::new();
+        let stopped = walk(
+            &steps,
+            &plan,
+            &input,
+            &mut kept,
+            &mut NoModels,
+            &mut gpu,
+            &hold,
+        );
+        assert!(
+            matches!(stopped, Err(Stopped::GaveWay("demosaic"))),
+            "{:?}",
+            stopped.as_ref().err()
+        );
+        assert_eq!(hold.0.get(), 3, "no more asked, and not of the CPU's");
+        let ctx = gpu.as_ref().expect("the device is kept");
+        assert_eq!(ctx.memory_failures(), 0);
+        let walked = walk(
+            &steps,
+            &plan,
+            &input,
+            &mut kept,
+            &mut NoModels,
+            &mut gpu,
+            &NoHold,
+        )
+        .expect("the develop goes on");
+        assert_eq!(walked.places[at], Place::Gpu);
+        assert!(picture(&walked).data.iter().all(|v| v.is_finite()));
     }
 
     /// A walk whose learned pair's plain demosaic ran on the device

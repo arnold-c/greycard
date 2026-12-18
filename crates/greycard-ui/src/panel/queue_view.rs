@@ -676,11 +676,11 @@ mod tests {
     use greycard_edit::{Edit, Sidecar};
 
     struct Setup {
-        dir: PathBuf,
         files: Vec<PathBuf>,
         app: App,
         state: Rc<Shared>,
         worker: Rc<Worker>,
+        dir: crate::testing::Scratch,
     }
 
     /// A folder of `n` frames (empty files: nothing decodes them), each
@@ -1127,7 +1127,7 @@ mod tests {
             assert!(frozen(&st));
             assert!((st.develop.edit.light.exposure - 1.1).abs() < 1e-6);
             let held = st.develop.edit.clone();
-            let job = crate::panel::browser::open_job(&mut st, 0, held);
+            let job = crate::panel::browser::open_job(&mut st, &s.app, 0, held);
             let crate::worker::Job::Open { edit, turn, .. } = job else {
                 panic!("an open");
             };

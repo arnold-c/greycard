@@ -189,6 +189,73 @@ fn the_vectorscope_folds_the_shot_away_and_back() {
     }
 }
 
+/// Library's Loupe heads its panel with the photo's card, and the head
+/// over it says the file's name and the shot's lines no second time.
+/// Develop's head keeps them, with no card under it.
+#[test]
+fn the_loupes_panel_says_the_files_name_once() {
+    let app = window(1);
+    let (_state, _worker) = crate::testing::state_for(&app, Vec::new());
+    app.set_shot_exposure("1/250 s".into());
+    app.set_file_name("A.NEF".into());
+    app.set_culling(false);
+    let count = |id: &str| crate::testing::count_id(&app, id);
+    app.set_panel_tab("Develop".into());
+    crate::testing::settle(&app);
+    assert_eq!(count("PanelHead::file-text"), 1, "Develop's head names it");
+    assert_eq!(count("PanelHead::shot-exposure-text"), 1);
+    assert_eq!(count("App::loupe-card"), 0);
+    for culling in [false, true] {
+        app.set_culling(culling);
+        app.set_panel_tab("Cull".into());
+        crate::testing::settle(&app);
+        assert_eq!(count("App::loupe-card"), 1, "the Loupe's card");
+        assert_eq!(count("PanelHead::file-text"), 0, "said by the card alone");
+        assert_eq!(count("PanelHead::shot-exposure-text"), 0);
+        assert_eq!(
+            count("PanelHead::undo-button"),
+            1,
+            "the head's buttons stay"
+        );
+    }
+}
+
+/// Develop's Info card is one line, the exposure. A click opens it to
+/// the file's name and the size, tells the window so the state is
+/// kept, and the card beside Library's grid and the Loupe's open with
+/// it.
+#[test]
+fn develops_info_card_is_one_line_and_its_click_is_told() {
+    let app = window(1);
+    let (_state, _worker) = crate::testing::state_for(&app, Vec::new());
+    app.set_shot_exposure("1/250 s".into());
+    app.set_shot_size("6000 x 4000".into());
+    app.set_file_name("A.NEF".into());
+    app.set_culling(false);
+    app.set_panel_tab("Info".into());
+    crate::testing::settle(&app);
+    let told = Rc::new(std::cell::Cell::new(0));
+    app.on_info_toggled({
+        let told = told.clone();
+        move || told.set(told.get() + 1)
+    });
+    assert_eq!(crate::testing::count_id(&app, "App::develop-card"), 1);
+    assert_eq!(crate::testing::label_of(&app, "PhotoCard::card"), "1/250 s");
+    assert_eq!(crate::testing::count_id(&app, "PhotoCard::file-text"), 0);
+    assert!(!app.get_info_expanded());
+    crate::testing::click_id(&app, "PhotoCard::card");
+    crate::testing::settle(&app);
+    assert!(app.get_info_expanded());
+    assert_eq!(told.get(), 1, "the click is told once");
+    assert_eq!(crate::testing::count_id(&app, "PhotoCard::file-text"), 1);
+    app.set_panel_tab("Cull".into());
+    crate::testing::settle(&app);
+    assert!(app.get_info_expanded(), "the Loupe's card opens with it");
+    crate::testing::click_id(&app, "PhotoCard::card");
+    assert!(!app.get_info_expanded());
+    assert_eq!(told.get(), 2);
+}
+
 #[test]
 fn the_proof_badge_is_hidden_with_the_proof_off() {
     let app = window(1);
@@ -337,6 +404,501 @@ fn a_pick_puts_the_mixer_dropper_down() {
     });
     app.invoke_pick_released();
     assert_eq!(app.get_picking(), "Curve", "a curve pick leaves it in hand");
+}
+
+/// A pick of the Negative base before the dropper's own develop
+/// lands reads nothing: the pick asked for the scan with the
+/// conversion off, and until that develop is up the texture is the
+/// converted picture — a C-41 base sampled off it came back
+/// blue-highest, which no clear film is. The pick waits, and the
+/// base it would have written stays unwritten.
+#[test]
+fn a_negative_pick_before_its_develop_lands_reads_nothing() {
+    use crate::panel::startup::land_pending;
+    use crate::worker::{FillReport, LearnedReport};
+
+    let app = window(1);
+    let (state, _worker) = crate::testing::state_for(&app, crate::testing::folder(1));
+    app.invoke_select(0);
+    app.set_negative_enabled(true);
+    app.set_negative_film_type("color-negative".into());
+    app.set_negative_exposure(1.5);
+    // The converted picture up: the develop the section asks for,
+    // landed and on the GPU.
+    crate::testing::land_develop(&app, &state, LearnedReport::Off, FillReport::default());
+    land_pending(&mut state.borrow_mut(), &app);
+    assert!(
+        dropper_reads_develop(&state.borrow()),
+        "the converted develop is the picture on screen"
+    );
+    let base_before = (
+        app.get_negative_base_r(),
+        app.get_negative_base_g(),
+        app.get_negative_base_b(),
+    );
+    // Taking the dropper up asks for the scan with the conversion
+    // off at once, not after the sliders' rest: the generation
+    // rises here, with no develop landed behind it.
+    let asked = state.borrow().develop.generation;
+    app.invoke_pick_started("Negative".into());
+    assert_eq!(app.get_picking(), "Negative", "the dropper is in hand");
+    assert!(
+        state.borrow().develop.generation > asked,
+        "the dropper's develop went at once"
+    );
+    // A pick now, before that develop lands, reads nothing: the
+    // texture is still the converted picture.
+    app.invoke_pick_pressed(30.0, 20.0);
+    assert_eq!(
+        app.get_status().as_str(),
+        "negative: wait for the develop",
+        "the pick waits"
+    );
+    assert_eq!(
+        (
+            app.get_negative_base_r(),
+            app.get_negative_base_g(),
+            app.get_negative_base_b(),
+        ),
+        base_before,
+        "no base from the converted picture"
+    );
+    // The dropper's develop landed: the pick may read now. There
+    // is no GPU behind this window, so the sample itself reads
+    // nothing and the base stays as it was; the gate opening is
+    // what this half shows.
+    crate::testing::land_develop(&app, &state, LearnedReport::Off, FillReport::default());
+    land_pending(&mut state.borrow_mut(), &app);
+    assert!(dropper_develop_current(&state.borrow(), "Negative"));
+    app.invoke_pick_pressed(30.0, 20.0);
+    assert_eq!(
+        (
+            app.get_negative_base_r(),
+            app.get_negative_base_g(),
+            app.get_negative_base_b(),
+        ),
+        base_before,
+        "no GPU behind this window, so no sample"
+    );
+    // The landing put the dropper's hint back, and the pick that
+    // went through left it there: a gated pick would have said
+    // "wait for the develop" instead.
+    assert_eq!(
+        app.get_status().as_str(),
+        "click clear unexposed film; Esc to finish",
+        "the pick went through"
+    );
+}
+
+/// A pick while another develop is still asked for and not yet
+/// sent waits too: the debounce holds it back, and the generation
+/// has not risen for it yet, so the picture on screen is the one
+/// before the move.
+#[test]
+fn a_negative_pick_waits_while_a_later_develop_is_still_asked_for() {
+    use crate::panel::startup::land_pending;
+    use crate::worker::{FillReport, LearnedReport};
+
+    let app = window(1);
+    let (state, _worker) = crate::testing::state_for(&app, crate::testing::folder(1));
+    app.invoke_select(0);
+    app.set_negative_enabled(true);
+    app.set_negative_film_type("color-negative".into());
+    app.set_negative_exposure(1.5);
+    crate::testing::land_develop(&app, &state, LearnedReport::Off, FillReport::default());
+    land_pending(&mut state.borrow_mut(), &app);
+    app.invoke_pick_started("Negative".into());
+    crate::testing::land_develop(&app, &state, LearnedReport::Off, FillReport::default());
+    land_pending(&mut state.borrow_mut(), &app);
+    assert!(dropper_develop_current(&state.borrow(), "Negative"));
+    // A move on the panel asks for another develop, still held
+    // back by the debounce: the pick waits for it.
+    let asked = state.borrow().develop.generation;
+    app.set_exposure(0.8);
+    app.invoke_develop_changed();
+    assert!(
+        state.borrow().develop.debounce.running(),
+        "the move is still asked for"
+    );
+    app.invoke_pick_pressed(30.0, 20.0);
+    assert_eq!(
+        app.get_status().as_str(),
+        "negative: wait for the develop",
+        "the pick waits for the asked-for develop"
+    );
+    // The debounce fires, the develop goes, and once it lands the
+    // pick may read again.
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(
+        crate::panel::edit::DEBOUNCE_MS + 50,
+    ));
+    assert!(
+        state.borrow().develop.generation > asked,
+        "the asked-for develop went"
+    );
+    crate::testing::land_develop(&app, &state, LearnedReport::Off, FillReport::default());
+    land_pending(&mut state.borrow_mut(), &app);
+    assert!(dropper_develop_current(&state.borrow(), "Negative"));
+    app.invoke_pick_pressed(30.0, 20.0);
+    assert_eq!(
+        app.get_status().as_str(),
+        "click clear unexposed film; Esc to finish",
+        "the pick went through, and the hint is back"
+    );
+}
+
+/// A pick of the Negative base reads the scan, not the conversion:
+/// the converted picture is blue, the scan orange, and the base
+/// the pick writes is the scan's. Skipped without a GPU to sample.
+#[test]
+fn a_negative_pick_samples_the_scan_not_the_conversion() {
+    use crate::render::Renderer;
+
+    let Some((device, queue)) = greycard_viewport::testing::device("negative_base") else {
+        return;
+    };
+    let (app, state, _worker) = hover_frame(1.0);
+    let (w, h) = (192usize, 128usize);
+    // The converted picture, blue as the crow frame's base came
+    // back; then the scan with the conversion off, orange as the
+    // film is.
+    let converted = [0.19f32, 0.21, 0.33];
+    let scan = [0.30f32, 0.12, 0.05];
+    let upload = |renderer: &mut Renderer, color: [f32; 3]| {
+        renderer.upload(&greycard_render::halves::Halves::from_image(
+            &greycard_core::image::WorkingImage {
+                width: w,
+                height: h,
+                data: color.repeat(w * h),
+            },
+            None,
+        ));
+    };
+    let mut renderer = Renderer::new(&device, &queue);
+    upload(&mut renderer, converted);
+    {
+        let mut st = state.borrow_mut();
+        st.develop.renderer = Some(renderer);
+        st.develop.shown_size = (w as u32, h as u32);
+        st.develop.source_size = (w as u32, h as u32);
+        st.develop.image_size = (w as u32, h as u32);
+        st.develop.center = (w as f32 / 2.0, h as f32 / 2.0);
+    }
+    // The device goes with the test, even a failing one, not with
+    // the thread's last timer.
+    struct Unload(Rc<Shared>);
+    impl Drop for Unload {
+        fn drop(&mut self) {
+            if let Ok(mut st) = self.0.try_borrow_mut() {
+                st.develop.renderer = None;
+            }
+        }
+    }
+    let _unload = Unload(state.clone());
+    app.set_negative_enabled(true);
+    app.set_negative_film_type("color-negative".into());
+    app.set_negative_exposure(1.5);
+    let base_before = (
+        app.get_negative_base_r(),
+        app.get_negative_base_g(),
+        app.get_negative_base_b(),
+    );
+    // Taking the dropper up asks for the scan with the conversion
+    // off at once. A pick now reads the converted picture still
+    // on screen, so it waits and the base stays unwritten.
+    let asked = state.borrow().develop.generation;
+    app.invoke_pick_started("Negative".into());
+    assert_eq!(app.get_picking(), "Negative", "the dropper is in hand");
+    assert!(
+        state.borrow().develop.generation > asked,
+        "the dropper's develop went at once"
+    );
+    let (mx, my) = view_middle(&app);
+    app.invoke_pick_pressed(mx, my);
+    assert_eq!(
+        app.get_status().as_str(),
+        "negative: wait for the develop",
+        "the pick waits"
+    );
+    assert_eq!(
+        (
+            app.get_negative_base_r(),
+            app.get_negative_base_g(),
+            app.get_negative_base_b(),
+        ),
+        base_before,
+        "no base from the converted picture"
+    );
+    // The dropper's develop landed: the texture is the scan now,
+    // and the pick reads the film's base off it, red-highest.
+    let landed = state.borrow().develop.generation;
+    state.borrow_mut().develop.drawn_generation = landed;
+    upload(
+        state
+            .borrow_mut()
+            .develop
+            .renderer
+            .as_mut()
+            .expect("the renderer is up"),
+        scan,
+    );
+    app.invoke_pick_pressed(mx, my);
+    assert_eq!(
+        app.get_negative_base_source(),
+        "sampled",
+        "the pick wrote a sampled base"
+    );
+    assert!(
+        app.get_negative_base_r() > app.get_negative_base_g()
+            && app.get_negative_base_g() > app.get_negative_base_b(),
+        "the base is red-highest: {:?}",
+        (
+            app.get_negative_base_r(),
+            app.get_negative_base_g(),
+            app.get_negative_base_b(),
+        )
+    );
+    assert!(
+        (app.get_negative_base_r() - scan[0]).abs() < 0.02
+            && (app.get_negative_base_g() - scan[1]).abs() < 0.02
+            && (app.get_negative_base_b() - scan[2]).abs() < 0.02,
+        "the base is the scan's: {:?}",
+        (
+            app.get_negative_base_r(),
+            app.get_negative_base_g(),
+            app.get_negative_base_b(),
+        )
+    );
+    // Putting the dropper down develops again, the conversion
+    // back on.
+    let restored = state.borrow().develop.generation;
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(
+        crate::panel::edit::DEBOUNCE_MS + 50,
+    ));
+    assert!(
+        state.borrow().develop.generation > restored,
+        "the restore develop went"
+    );
+}
+
+/// A Defringe pick asks for no develop of its own: the Center
+/// slider moved, but the pass is off while the dropper is out, so
+/// the move changes no pixel and the next pick reads the same
+/// picture. Skipped without a GPU to sample.
+#[test]
+fn a_defringe_pick_does_not_block_the_next_one() {
+    use crate::panel::startup::land_pending;
+    use crate::render::Renderer;
+    use crate::worker::{FillReport, LearnedReport};
+
+    let Some((device, queue)) = greycard_viewport::testing::device("defringe_repeat") else {
+        return;
+    };
+    let (app, state, _worker) = hover_frame(1.0);
+    let (w, h) = (192usize, 128usize);
+    app.set_lens_defringe_radius(2.0);
+    app.set_lens_defringe_purple_center(0.0);
+    app.set_lens_defringe_green_center(130.0);
+    // Taking the dropper up asks for the pass's input at once. A
+    // pick now reads the picture still on screen, so it waits.
+    let asked = state.borrow().develop.generation;
+    app.invoke_pick_started("Defringe".into());
+    assert_eq!(app.get_picking(), "Defringe", "the dropper is in hand");
+    assert!(
+        state.borrow().develop.generation > asked,
+        "the dropper's develop went at once"
+    );
+    let (mx, my) = view_middle(&app);
+    app.invoke_pick_pressed(mx, my);
+    assert_eq!(
+        app.get_status().as_str(),
+        "defringe: wait for the develop",
+        "the pick waits"
+    );
+    // The dropper's develop landed: the pass's input is up.
+    crate::testing::land_develop(&app, &state, LearnedReport::Off, FillReport::default());
+    land_pending(&mut state.borrow_mut(), &app);
+    assert!(dropper_develop_current(&state.borrow(), "Defringe"));
+    // A fringe at the middle: a purple pixel on grey, seven
+    // pixels a side, so the 5x5 mean reads it pure and the wider
+    // mean mostly the grey around it.
+    let mut data = [0.5f32, 0.5, 0.5].repeat(w * h);
+    for y in 61..68 {
+        for x in 93..100 {
+            let i = (y * w + x) * 3;
+            data[i] = 0.6;
+            data[i + 1] = 0.4;
+            data[i + 2] = 0.8;
+        }
+    }
+    let mut renderer = Renderer::new(&device, &queue);
+    renderer.upload(&greycard_render::halves::Halves::from_image(
+        &greycard_core::image::WorkingImage {
+            width: w,
+            height: h,
+            data,
+        },
+        None,
+    ));
+    {
+        let mut st = state.borrow_mut();
+        st.develop.renderer = Some(renderer);
+        st.develop.shown_size = (w as u32, h as u32);
+        st.develop.source_size = (w as u32, h as u32);
+        st.develop.image_size = (w as u32, h as u32);
+        st.develop.center = (w as f32 / 2.0, h as f32 / 2.0);
+    }
+    // The device goes with the test, even a failing one, not with
+    // the thread's last timer.
+    struct Unload(Rc<Shared>);
+    impl Drop for Unload {
+        fn drop(&mut self) {
+            if let Ok(mut st) = self.0.try_borrow_mut() {
+                st.develop.renderer = None;
+            }
+        }
+    }
+    let _unload = Unload(state.clone());
+    // The first pick finds the purple fringe and centers the
+    // purple window on it; the green window is untouched.
+    app.invoke_pick_pressed(mx, my);
+    assert_ne!(
+        app.get_lens_defringe_purple_center(),
+        0.0,
+        "the pick found the fringe"
+    );
+    assert_eq!(
+        app.get_lens_defringe_green_center(),
+        130.0,
+        "the green window is untouched"
+    );
+    // No develop was asked for by that pick: the generation
+    // stands, and the pick after it reads at once.
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(
+        crate::panel::edit::DEBOUNCE_MS + 50,
+    ));
+    assert_eq!(
+        state.borrow().develop.generation,
+        asked + 1,
+        "the pick asked for no develop"
+    );
+    app.invoke_pick_pressed(mx, my);
+    assert_eq!(
+        app.get_status().as_str(),
+        "defringe is off while picking; zoom to 1:1 and click a fringe; Esc to finish",
+        "the next pick went through"
+    );
+}
+
+/// A frame change while a dropper is out opens the new frame as the
+/// dropper sees it: the conversion and what acts on the positive off for the
+/// Negative dropper, the defringe off for the Defringe one, so the picture it lands is the
+/// scan the pick reads off. Opens go through `open_job` or the
+/// reread, and both develop it that way, so this covers the frame
+/// change, the cull switch, and the lenses reopen alike.
+#[test]
+fn an_open_while_a_dropper_is_out_develops_the_scan() {
+    let app = window(1);
+    let (state, _worker) = crate::testing::state_for(&app, crate::testing::folder(1));
+    let mut edit = Edit::default();
+    edit.negative.enabled = true;
+    edit.lens.defringe = true;
+    // The Negative dropper out: the open develops the scan, the
+    // conversion off, and without what acts on the positive after
+    // the stage, the defringe among it.
+    app.set_picking("Negative".into());
+    let job = crate::panel::browser::open_job(&mut state.borrow_mut(), &app, 0, edit.clone());
+    let crate::worker::Job::Open { edit: sent, .. } = job else {
+        panic!("an open");
+    };
+    assert!(!sent.negative.enabled, "the open develops the scan");
+    assert!(
+        !sent.lens.defringe,
+        "the defringe acts on the positive, so the scan develops without it"
+    );
+    // The Defringe dropper out: the open develops with the pass off.
+    app.set_picking("Defringe".into());
+    let job = crate::panel::browser::open_job(&mut state.borrow_mut(), &app, 0, edit.clone());
+    let crate::worker::Job::Open { edit: sent, .. } = job else {
+        panic!("an open");
+    };
+    assert!(
+        sent.negative.enabled,
+        "the conversion is not the Defringe dropper's"
+    );
+    assert!(!sent.lens.defringe, "the open develops with the pass off");
+    // No dropper out: the open develops the edit as it is.
+    app.set_picking("".into());
+    let job = crate::panel::browser::open_job(&mut state.borrow_mut(), &app, 0, edit.clone());
+    let crate::worker::Job::Open { edit: sent, .. } = job else {
+        panic!("an open");
+    };
+    assert!(
+        sent.negative.enabled && sent.lens.defringe,
+        "no dropper out: the open is the edit"
+    );
+}
+
+/// The vignette's Pick center: its button takes the tool up and puts it
+/// back, a press off the picture sets nothing and leaves it in hand,
+/// and one on it centers the vignette there, as a fraction of the crop,
+/// and puts the tool down. The section's reset takes it to the middle.
+#[test]
+fn pick_center_centers_the_vignette_on_the_press() {
+    const BUTTON: &str = "VignetteSection::pick-center-button";
+    let (app, state, _worker) = hover_frame(1.0);
+    let read = || {
+        let st = state.borrow();
+        read_edit(&app, &st.develop.edit, None).vignette.center
+    };
+    app.set_collapsed_vignette(false);
+    crate::testing::click_panel_tab(&app, "Effects");
+    assert_eq!(read(), greycard_edit::vignette::MIDDLE);
+    crate::testing::click_id(&app, BUTTON);
+    assert_eq!(app.get_picking(), "Vignette");
+    crate::testing::click_id(&app, BUTTON);
+    assert_eq!(app.get_picking(), "", "the button again puts it back");
+
+    // A crop of the middle quarter, small in the view.
+    app.set_geo_has_crop(true);
+    app.set_geo_crop_x(0.25);
+    app.set_geo_crop_y(0.25);
+    app.set_geo_crop_w(0.5);
+    app.set_geo_crop_h(0.5);
+    {
+        let mut st = state.borrow_mut();
+        st.develop.zoom = 0.1;
+        st.develop.center = (1500.0, 1000.0);
+    }
+    crate::testing::click_id(&app, BUTTON);
+    app.invoke_pick_pressed(2.0, 2.0);
+    assert_eq!(read(), greycard_edit::vignette::MIDDLE, "the grey");
+    assert_eq!(app.get_picking(), "Vignette", "still in hand");
+
+    let base = i_slint_backend_testing::ElementHandle::find_by_element_type_name(&app, "Viewport")
+        .next()
+        .expect("the viewport is on screen")
+        .absolute_position();
+    let (mx, my) = view_middle(&app);
+    let (x, y) = (mx + 60.0, my - 30.0);
+    let want = view_to_frame(&state.borrow(), &app, x, y)
+        .expect("on the picture")
+        .0;
+    assert!((want.0 - 0.7).abs() < 0.01 && (want.1 - 0.35).abs() < 0.01);
+    crate::testing::click(&app, base.x + x, base.y + y);
+    let got = read();
+    assert!(
+        (got[0] - want.0).abs() < 1e-3 && (got[1] - want.1).abs() < 1e-3,
+        "{got:?}, not {want:?}"
+    );
+    assert_eq!(app.get_picking(), "", "the pick put the tool down");
+
+    // Shown on the panel from an edit, it reads back as it was.
+    let mut edit = state.borrow().develop.edit.clone();
+    edit.vignette.center = [0.2, 0.8];
+    crate::panel::edit::show_edit(&state.borrow(), &edit, &app, None);
+    assert_eq!(read(), [0.2, 0.8]);
+    app.invoke_section_reset("vignette".into());
+    assert_eq!(read(), greycard_edit::vignette::MIDDLE);
 }
 
 /// The pointer over the picture reaches the state, from the
@@ -2144,13 +2706,13 @@ fn tab_puts_the_panels_away_and_brings_them_back() {
     assert_eq!(hidden(&app), (false, false, false), "a glance at the strip");
 
     // Tab in the loupe, then Library (which keeps its own sidebars and
-    // Tab state): its Tab hides the left pane without touching the
-    // filmstrip, and back in Develop its panes are as Tab left them, so
-    // the next Tab brings all three back.
+    // Tab state, and the grid its own strip): its Tab puts the left
+    // pane and the grid's strip away, and back in Develop its panes are
+    // as Tab left them, so the next Tab brings all three back.
     crate::testing::press(&app, tab);
     app.set_grid_open(true);
     crate::testing::settle(&app);
-    assert_eq!(hidden(&app), (false, true, true), "Library's own");
+    assert_eq!(hidden(&app), (false, true, false), "Library's own");
     crate::testing::press(&app, tab);
     assert_eq!(hidden(&app), (true, true, true), "Library's Tab");
     app.set_grid_open(false);
@@ -2159,19 +2721,15 @@ fn tab_puts_the_panels_away_and_brings_them_back() {
     crate::testing::press(&app, tab);
     assert_eq!(hidden(&app), (false, false, false), "Develop's Tab");
 
-    // The strip's arrow, a hand like F6: shown and put away again
-    // while Tab has all three away, it stays away.
+    // The bottom strip handle and StripBar's hide button, a hand like F6:
+    // shown and put away again while Tab has all three away, it stays away.
     crate::testing::press(&app, tab);
-    let arrow_click = |app: &App| {
-        let (at, arrow) = crate::testing::by_id(app, "App::strip-arrow");
-        crate::testing::click(app, at.x + arrow.width / 2.0, at.y + arrow.height / 2.0);
-    };
-    arrow_click(&app);
-    assert_eq!(hidden(&app), (true, true, false), "the arrow shows it");
-    arrow_click(&app);
+    crate::testing::click_id(&app, "App::bottom-strip");
+    assert_eq!(hidden(&app), (true, true, false), "the handle shows it");
+    crate::testing::click_id(&app, "StripBar::strip-collapse");
     assert_eq!(hidden(&app), (true, true, true));
     crate::testing::press(&app, tab);
-    assert_eq!(hidden(&app), (false, false, true), "the arrow's hand kept");
+    assert_eq!(hidden(&app), (false, false, true), "the handle's hand kept");
     crate::testing::press(&app, Key::F6);
 
     // The loupe's Tab memory holds across a visit to Library, whatever
@@ -2198,33 +2756,17 @@ fn tab_puts_the_panels_away_and_brings_them_back() {
     assert_eq!(hidden(&app), (false, false, false), "not under a sheet");
     app.set_export_open(false);
 
-    // In Library's grid, Tab toggles the left and right sidebars without
-    // touching the invisible filmstrip, and F6 is a no-op. Even when both
-    // sidebars are hidden and strip_hidden is false, Tab brings them back.
+    // In Library's grid the strip stays under the sheet, and F6 and
+    // Tab reach it there as in the Loupe. The grid's own strip is as
+    // Library's Tab left it above: away.
     app.set_grid_open(true);
     crate::testing::settle(&app);
-    assert_eq!(hidden(&app), (true, true, false));
+    let before = hidden(&app);
+    assert!(before.2, "the grid's strip, as its Tab left it");
     crate::testing::press(&app, Key::F6);
-    assert_eq!(hidden(&app), (true, true, false), "F6 ignored in the grid");
-    crate::testing::press(&app, tab);
-    assert_eq!(
-        hidden(&app),
-        (false, true, false),
-        "Library's Tab restores its kept sidebar without hiding the filmstrip"
-    );
-    crate::testing::press(&app, tab);
-    assert_eq!(hidden(&app), (true, true, false));
-    // Manually hide both (clearing Tab memory) while strip_hidden is false:
-    // Tab must still bring both sidebars back instead of flipping strip_hidden.
-    crate::testing::press(&app, Key::F7);
-    crate::testing::press(&app, Key::F7);
-    assert_eq!(hidden(&app), (true, true, false));
-    crate::testing::press(&app, tab);
-    assert_eq!(
-        hidden(&app),
-        (false, false, false),
-        "Tab brings sidebars back in the grid even when strip_hidden is false"
-    );
+    assert_eq!(hidden(&app), (before.0, before.1, false), "F6 in the grid");
+    crate::testing::press(&app, Key::F6);
+    assert_eq!(hidden(&app), before);
 }
 
 #[test]
@@ -5274,12 +5816,12 @@ fn a_glide_to_fit_reads_as_fit_all_the_way() {
     assert_eq!(read, ("fit", glide.to.0));
 }
 
-/// The edge arrows and the undo and redo buttons show a picture
-/// and no text: each says its word at the pointer after a rest,
-/// the word names what a press will do, and the press takes it
+/// The panels' hide buttons and the undo and redo buttons show a
+/// picture and no text: each says its word at the pointer after a
+/// rest, the word names what a press will do, and the press takes it
 /// down.
 #[test]
-fn the_edge_arrows_and_undo_say_their_words_after_a_rest() {
+fn the_hide_buttons_and_undo_say_their_words_after_a_rest() {
     use crate::testing::rest_on_id;
     let app = window(1);
     app.window()
@@ -5297,8 +5839,8 @@ fn the_edge_arrows_and_undo_say_their_words_after_a_rest() {
     for (label, words) in [
         ("PanelHead::undo-button", "Undo"),
         ("PanelHead::redo-button", "Redo"),
-        ("App::left-arrow", "Hide panel"),
-        ("App::strip-arrow", "Hide filmstrip"),
+        ("App::left-collapse", "Hide panel"),
+        ("StripBar::strip-collapse", "Hide filmstrip"),
     ] {
         assert_eq!(app.get_tip_text(), "", "no word before a rest on {label}");
         rest_on_id(&app, label);
@@ -5327,14 +5869,14 @@ fn the_edge_arrows_and_undo_say_their_words_after_a_rest() {
     crate::testing::press(&app, slint::platform::Key::F8);
     away();
     // The press: the word, then the panel gone and the word with it,
-    // and the arrow's next word is the way back.
-    let (x, y) = crate::testing::rest_on_id(&app, "App::left-arrow");
+    // and the handle left at the edge says the way back.
+    let (x, y) = crate::testing::rest_on_id(&app, "App::left-collapse");
     assert_eq!(app.get_tip_text(), "Hide panel");
     click(&app, x, y);
     assert_eq!(app.get_tip_text(), "", "the press took the word down");
     assert!(app.get_left_hidden());
     away();
-    crate::testing::rest_on_id(&app, "App::left-arrow");
+    crate::testing::rest_on_id(&app, "App::left-handle");
     assert_eq!(app.get_tip_text(), "Show panel");
 }
 
@@ -5384,7 +5926,7 @@ fn the_navigator_keeps_one_height_whatever_the_frame() {
             (held.height - held.width / 1.5).abs() < 0.5,
             "the box at 3:2: {held:?}"
         );
-        // Inside the section's box: 8 px of padding under it.
+        // Inside the section's body: 8 px of padding under it.
         assert!(
             held_at.y > section_at.y
                 && (held_at.y + held.height + 8.0 - section_at.y - section.height).abs() < 0.5,
@@ -5497,7 +6039,7 @@ fn the_navigator_grows_no_taller_at_a_wide_pane() {
     let section = find("App::navigator-section").1;
     let (_, held) = find("NavigatorSection::held");
     let (_, shown) = find("NavigatorSection::shown");
-    // The section's box, less its 6 px sides.
+    // The section's body, less its 6 px sides.
     assert!(
         held.width > 400.0 && (held.width + 12.0 - section.width).abs() < 0.5,
         "the box the pane's width: {held:?} in {section:?}"
@@ -6117,7 +6659,7 @@ fn in_hand(app: &App) -> Vec<String> {
 fn a_droppers_button_is_where_its_section_is() {
     let tabs = ["Develop", "Crop", "Masks", "Retouch", "Effects", "Cull"];
     for kind in [
-        "White", "Curve", "Mixer", "Defringe", "Range", "Focus", "Other",
+        "White", "Curve", "Mixer", "Defringe", "Range", "Focus", "Vignette", "Other",
     ] {
         for tab in tabs {
             for masked in [false, true] {
@@ -6126,6 +6668,8 @@ fn a_droppers_button_is_where_its_section_is() {
                     ("White" | "Curve" | "Mixer" | "Range", "Masks") => masked,
                     // The lens blur's Pick focus, on the Effects tab.
                     ("Focus", "Effects") => true,
+                    // The vignette's Pick center, beside it.
+                    ("Vignette", "Effects") => true,
                     _ => false,
                 };
                 assert_eq!(
@@ -6588,4 +7132,88 @@ fn a_zoom_about_the_pointer_keeps_the_pixel_drawn_under_it() {
         );
     }
     assert_eq!(state.borrow().develop.zoom, 2.0);
+}
+
+/// Light's Exposure is the shader's alone, but under the film (which
+/// spends it on the negative, the finish putting none on the print)
+/// or a Bloom (whose threshold reads it) the develop reads it: a move
+/// asks for a develop there, and nowhere else (it did nothing under
+/// the film). With `raw` a decoded frame behind it, so the engine's own
+/// test decides.
+fn exposure_develops(change: impl Fn(&mut Edit), raw: bool) -> bool {
+    moving_develops(change, raw, |app| app.set_exposure(1.0))
+}
+
+/// Whether `act` on the panel, a change the shader draws, asks for a
+/// develop of the open frame under the edit `change` makes.
+fn moving_develops(change: impl Fn(&mut Edit), raw: bool, act: impl Fn(&App)) -> bool {
+    use greycard_core::color::profile_from_frame;
+    let app = window(1);
+    let (state, worker) = crate::testing::state_for(&app, crate::testing::folder(1));
+    app.invoke_select(0);
+    if raw {
+        let frame = daylight_frame();
+        let profile = profile_from_frame(&frame).unwrap();
+        state.borrow_mut().develop.frame = Some((Arc::new(frame), Box::new(profile)));
+    }
+    {
+        let mut st = state.borrow_mut();
+        let mut edit = st.develop.edit.clone();
+        change(&mut edit);
+        st.line_mut(0).expect("the open frame's line").record(edit);
+        crate::panel::history::take_current_settled(&mut st, &app, &worker);
+        st.develop.debounce.stop();
+    }
+    let before = state.borrow().develop.edit.light;
+    act(&app);
+    app.invoke_view_changed();
+    let st = state.borrow();
+    let asked = st.develop.debounce.running();
+    assert_eq!(
+        st.develop.edit.light != before,
+        asked,
+        "the develop's edit takes the move it develops"
+    );
+    drop(st);
+    crate::STATE.with(|s| *s.borrow_mut() = None);
+    asked
+}
+
+#[test]
+fn lights_exposure_develops_under_the_film_or_a_bloom() {
+    let film = |e: &mut Edit| {
+        e.film.enabled = true;
+        e.film.negative = "kodak_portra_400".into();
+        e.film.paper = "kodak_portra_endura".into();
+    };
+    let bloom = |e: &mut Edit| {
+        e.effects.bloom.enabled = true;
+        e.effects.bloom.amount = 0.5;
+    };
+    // The film by the window's test only: on a raw the engine's list
+    // decides, and whether the film is in it turns on the process's
+    // film data, which other tests set.
+    assert!(exposure_develops(film, false), "the film");
+    for raw in [false, true] {
+        assert!(exposure_develops(bloom, raw), "a Bloom, raw {raw}");
+        assert!(!exposure_develops(|_| {}, raw), "neither, raw {raw}");
+    }
+}
+
+/// Light's switch off takes the Exposure off the negative too: under
+/// the film it asks for a develop, and without it it does not.
+#[test]
+fn lights_switch_develops_under_the_film() {
+    let film = |e: &mut Edit| {
+        e.light.exposure = 1.5;
+        e.film.enabled = true;
+        e.film.negative = "kodak_portra_400".into();
+        e.film.paper = "kodak_portra_endura".into();
+    };
+    let off = |app: &App| app.set_light_enabled(false);
+    assert!(moving_develops(film, false, off), "the film");
+    assert!(
+        !moving_develops(|e| e.light.exposure = 1.5, false, off),
+        "no film"
+    );
 }

@@ -27,6 +27,21 @@ use crate::render::Renderer;
 use crate::worker::{LensReport, WhiteBase};
 use crate::{MaskBox, MaskPick, PersonBox, Pt, ai, display, export, finish, panel, scope};
 
+/// A drag of Texture, Clarity, Structure, or Dehaze at fit, whose develops are
+/// reduced (`worker::Job::DevelopHeld`).
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub(crate) struct HeldReduced {
+    /// The factor its newest move is developed by; none for in full, as
+    /// every other slider's is.
+    pub(crate) by: Option<u32>,
+    /// The generation of the reduced develop sent last, until one in
+    /// full is: owed only while it is the window's, as anything else
+    /// that moves the generation on develops the edit itself.
+    pub(crate) owed: Option<u64>,
+    /// What the log has said of this drag's factor.
+    pub(crate) said: Option<Option<u32>>,
+}
+
 /// The develop side: the open frame and its edit, the develop out and
 /// the picture on the GPU, the viewport and its zoom, the tools in hand
 /// on the picture (crop, masks, parts, retouch), the panel's lists
@@ -95,6 +110,15 @@ pub(crate) struct Develop {
     /// flight only while it is the generation waited on
     /// (`edit::in_flight`).
     pub(crate) live: Option<(u64, bool)>,
+    /// The next develop goes at once rather than after the sliders'
+    /// rest: a dropper in hand reads the develop its own edit asks
+    /// for, so the pick a moment later must not read the picture on
+    /// screen. Set where the dropper is taken up, spent where the
+    /// develop is asked for (`panel::edit`).
+    pub(crate) send_now: bool,
+    /// What a held Detail slider has been drawn reduced by,
+    /// and the develop in full it owes (`edit::full_owed`).
+    pub(crate) held_reduced: HeldReduced,
     /// Holds a sidecar write back until the sliders rest.
     pub(crate) save_timer: slint::Timer,
     /// The image the viewport shows, in pixels, for fit and zoom.

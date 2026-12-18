@@ -158,6 +158,8 @@ held out. **Stop** ends the run after the frame in hand, or after the
 group whose look is being fitted; the groups already done are kept.
 The run is also a job on the jobs list at the right of the top bar,
 with the same bar and words; the square on its row is the same Stop.
+You can close the sheet while a run is going. It keeps running in the
+background, and opening **Fit this camera's look…** again returns to it.
 
 ### Reading the result
 
@@ -224,6 +226,12 @@ beside the one the look has.
 A refit needs the look's frames in the scope. If none are there, the
 sheet says so and **Fit** stays off.
 
+A new camera recipe group also carries a pencil button on the sheet so
+you can give it a name of your own (such as "Reggie's Portra") before
+its first fit. If you rename an existing fitted look with **Rename…**
+in the **LOOK** section, later runs for the same camera and style
+update it in place under your name.
+
 ### Removing a look
 
 Pick the look and press **Remove this look…**. The sheet lists its
@@ -285,7 +293,6 @@ show it as missing.
 - A fit that would tint greys is not written, and its line says
   "refused: the fit would tint greys it never saw". Fitting from more
   shoots, with neutral things in them, is the way past it.
-- While a run is going, the sheet stays open.
 
 For how the camera match was measured, see
 [camera-match.md](https://github.com/jessolmstead/greycard/blob/master/docs/camera-match.md).

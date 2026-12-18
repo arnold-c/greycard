@@ -578,7 +578,8 @@ fn take_current_settled_with(st: &mut State, app: &App, worker: &Worker, save: b
     // to keep (issue 634: an undo of a Bloom, a Lens blur, or a Film
     // move only redrew).
     let develop = !crate::panel::beside::develops_alike(st, app, &edit, &st.develop.edit)
-        || crate::panel::crop::fills_see_otherwise(st, &edit.geometry);
+        || crate::panel::crop::fills_see_otherwise(st, &edit.geometry)
+        || crate::panel::crop::negative_auto_sees_otherwise(st, &edit.geometry);
     st.develop.edit = edit;
     // The history's read of the panel after the state is its edit,
     // so the strip's dots and the headers' resets are the step's,
@@ -641,7 +642,9 @@ pub(crate) fn same_develop(a: &Edit, b: &Edit) -> bool {
         effects,
         lens_blur,
         film,
+        negative,
         demosaic,
+        hot_pixels,
         highlight_fill,
         camera,
         adjustments: _,
@@ -657,6 +660,7 @@ pub(crate) fn same_develop(a: &Edit, b: &Edit) -> bool {
     *white_balance == b.white_balance
         && *noise == b.noise
         && *demosaic == b.demosaic
+        && *hot_pixels == b.hot_pixels
         && *highlight_fill == b.highlight_fill
         && *camera == b.camera
         && *lens == b.lens
@@ -668,8 +672,10 @@ pub(crate) fn same_develop(a: &Edit, b: &Edit) -> bool {
         && *film == b.film
         && *lift == b.lift
         && *own_render == b.own_render
+        && *negative == b.negative
         && a.detail_wants() == b.detail_wants()
-        && (!(exposure_read(a) || exposure_read(b)) || a.light.exposure == b.light.exposure)
+        && (!(exposure_read(a) || exposure_read(b))
+            || a.light.effective().exposure == b.light.effective().exposure)
 }
 
 /// The mark an undo (`back`) or a redo out of culling would step, as

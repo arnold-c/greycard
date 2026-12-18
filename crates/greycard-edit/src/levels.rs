@@ -24,8 +24,7 @@ use crate::{Edit, Sidecar, VERSION};
 
 /// The file level a position in the meta holds ([`FILE_LEVELS`]): a
 /// named number, since other open work claims levels too and the
-/// number is settled at landing. 22 is held for the negative
-/// conversion (jessolmstead/greycard#627).
+/// number is settled at landing.
 pub const POSITION_LEVEL: u32 = 23;
 
 /// A level: its number, the field it is for, and whether an edit holds
@@ -35,6 +34,13 @@ pub struct Level {
     pub name: &'static str,
     pub holds: fn(&Edit) -> bool,
 }
+
+/// The Negative section's level. An edit with the section on and
+/// converting holds it, even at the section's defaults: a build that
+/// does not know the section would read the frame as a positive and
+/// drop the section on a write. A slide holds nothing: Slide adds no
+/// stage, so an older build shows the identical picture.
+pub const NEGATIVE_LEVEL: u32 = 24;
 
 /// Every level, in order.
 pub const LEVELS: &[Level] = &[
@@ -132,6 +138,65 @@ pub const LEVELS: &[Level] = &[
         level: 21,
         name: "film",
         holds: |e| !e.film.is_default(),
+    },
+    // 2026-12-13: the hot pixel repair off or aggressive. A build at 21
+    // runs the normal repair, which is another picture on a frame with
+    // defects, and would drop the choice.
+    Level {
+        level: 22,
+        name: "hot_pixels",
+        holds: |e| !e.hot_pixels.is_normal(),
+    },
+    // The Negative section, on and converting: a build without it
+    // reads the frame as a positive and would drop the section on
+    // a write, so the level is held whenever the section is on,
+    // even at its defaults. A section off, even with a base kept
+    // for when it goes back on, holds nothing: the picture is the
+    // positive either way. A slide holds nothing either: Slide
+    // adds no stage, so the list is the off list step for step and
+    // an older build shows the identical picture — the level test
+    // is "would an older build show a different picture", and for
+    // a slide the answer is no.
+    Level {
+        level: NEGATIVE_LEVEL,
+        name: "negative",
+        holds: |e| {
+            e.negative.enabled
+                && !matches!(e.negative.film_type.known(), crate::NegativeKind::Slide)
+        },
+    },
+    // 2026-12-15: the Mimizan demosaic chosen. An earlier build reads the
+    // name as its default (`newer_loose`), develops the frame with
+    // Markesteijn on X-Trans or AMaZE+VNG4 on Bayer, and would write
+    // the default over it. 23 is the meta's position (`POSITION_LEVEL`).
+    Level {
+        level: 25,
+        name: "Demosaic::Mimizan",
+        holds: |e| e.demosaic == crate::Demosaic::Mimizan,
+    },
+    // 2026-12-16: a vignette's center off the frame's middle. An earlier
+    // build draws the vignette about the middle and would drop it.
+    Level {
+        level: 26,
+        name: "vignette.center",
+        holds: |e| e.vignette.center != crate::vignette::MIDDLE,
+    },
+    // 2026-12-16: a lift under zero, which a DNG's own
+    // `BaselineExposure` under its body's number gives a new edit of it
+    // (`baseline::file_lift`). A build at 26 reads the lift as none,
+    // draws the frame that much bright, and would drop it.
+    Level {
+        level: 27,
+        name: "lift under zero",
+        holds: |e| e.lift.is_some_and(|l| l < 0.0),
+    },
+    // 2026-12-16: a look named with its section switched off. A build at
+    // 27 draws the frame through the look and would drop the switch.
+    // With no look named it holds no level: there is nothing to draw.
+    Level {
+        level: 28,
+        name: "look_lut.enabled",
+        holds: |e| !e.look_lut.enabled && !e.look_lut.lut.is_none(),
     },
 ];
 
@@ -233,13 +298,8 @@ pub fn write_floor<'a>(edits: impl IntoIterator<Item = &'a Edit>) -> u32 {
 mod tests {
     use super::*;
 
-    /// Levels handed out to work not landed yet: skipped by this
-    /// build's tables, and by none once that work lands and takes them.
-    const HELD: &[u32] = &[22];
-
     /// The levels run strictly up from the schema's next, by one, so
-    /// none is ever skipped or given twice, and the highest is known;
-    /// the only gaps are the levels held for work not landed yet.
+    /// none is ever skipped or given twice, and the highest is known.
     #[test]
     fn the_levels_run_up_from_the_schema_s_next() {
         // A file level shares a state level only where the field landed
@@ -261,10 +321,7 @@ mod tests {
         let mut all: Vec<u32> = states.iter().chain(&files).copied().collect();
         all.sort_unstable();
         all.dedup();
-        assert!(HELD.iter().all(|h| !all.contains(h)), "a held level given");
-        let want: Vec<u32> = (VERSION + 1..=KNOWN)
-            .filter(|l| !HELD.contains(l))
-            .collect();
+        let want: Vec<u32> = (VERSION + 1..=KNOWN).collect();
         assert_eq!(all, want, "none skipped, the highest known");
         assert_eq!(write_floor(&[Edit::default()]), VERSION);
         let mut rough = Edit::default();
@@ -324,6 +381,51 @@ mod tests {
         assert_eq!(write_floor([&edit]), VERSION);
     }
 
+    /// The Mimizan demosaic holds level 25; every other choice holds
+    /// none, and a film beside it still 25.
+    #[test]
+    fn the_mimizan_demosaic_holds_level_25() {
+        let mut edit = Edit::default();
+        for d in crate::Demosaic::ALL {
+            edit.demosaic = *d;
+            let want = if *d == crate::Demosaic::Mimizan {
+                25
+            } else {
+                VERSION
+            };
+            assert_eq!(write_floor([&edit]), want, "{d:?}");
+        }
+        edit.demosaic = crate::Demosaic::Mimizan;
+        edit.film.enabled = true;
+        assert_eq!(write_floor([&edit]), 25);
+    }
+
+    /// A vignette's center off the middle holds level 26; a vignette in
+    /// the middle holds none.
+    #[test]
+    fn a_moved_vignette_center_holds_level_26() {
+        let mut edit = Edit::default();
+        edit.vignette.amount = -1.0;
+        assert_eq!(write_floor([&edit]), VERSION);
+        edit.vignette.center = [0.5, 0.25];
+        assert_eq!(write_floor([&edit]), 26);
+    }
+
+    /// A look switched off holds level 28, at any strength; one on, or
+    /// the switch off with no look named, holds none.
+    #[test]
+    fn a_look_switched_off_holds_level_28() {
+        let mut edit = Edit::default();
+        edit.look_lut.enabled = false;
+        assert_eq!(write_floor([&edit]), VERSION);
+        edit.look_lut.lut = crate::look::LutChoice::Named("warm".into());
+        assert_eq!(write_floor([&edit]), 28);
+        edit.look_lut.strength = 0.0;
+        assert_eq!(write_floor([&edit]), 28);
+        edit.look_lut.enabled = true;
+        assert_eq!(write_floor([&edit]), VERSION);
+    }
+
     /// An edit with a Depth shape, switched off or not, holds level 12,
     /// and with a Roughness besides still 12; one without holds less.
     #[test]
@@ -359,6 +461,26 @@ mod tests {
         assert_eq!(write_floor([&Edit::default(), &edit]), 13);
         edit.lift = None;
         assert_eq!(write_floor([&edit]), 11);
+    }
+
+    /// An edit with a lift under zero (a DNG's own `BaselineExposure`
+    /// under its body's number) holds level 27; one over zero holds
+    /// only 13, and one with none, nothing of either.
+    #[test]
+    fn a_lift_under_zero_holds_level_27() {
+        let mut edit = Edit {
+            lift: Some(-0.36),
+            ..Edit::default()
+        };
+        assert_eq!(write_floor([&edit]), 27);
+        let level = LEVELS.iter().find(|l| l.level == 27).unwrap();
+        assert!((level.holds)(&edit));
+        edit.lift = Some(0.64);
+        assert!(!(level.holds)(&edit));
+        assert_eq!(write_floor([&edit]), 13);
+        edit.lift = None;
+        assert!(!(level.holds)(&edit));
+        assert_eq!(write_floor([&edit]), VERSION);
     }
 
     /// An edit naming a look in a folder holds level 14, at any
@@ -446,5 +568,63 @@ mod tests {
         edit.geometry.angle = 5.0;
         edit.geometry.crop = Some(crate::geometry::Crop::of([0.1, 0.1, 0.5, 0.5]));
         assert_eq!(write_floor([&edit]), 13);
+    }
+
+    /// An edit with the Negative section on holds its level, even
+    /// at the section's defaults: an older build would show the
+    /// negative as a negative. Off, it holds nothing, even with a
+    /// base kept for when it goes back on. A slide on holds nothing
+    /// either: Slide adds no stage, so an older build shows the
+    /// identical picture.
+    #[test]
+    fn a_negative_on_holds_its_level_and_a_negative_off_holds_none() {
+        let mut edit = Edit {
+            negative: crate::Negative::on(crate::NegativeKind::ColorNegative),
+            ..Default::default()
+        };
+        assert_eq!(write_floor([&edit]), NEGATIVE_LEVEL);
+        assert!((LEVELS
+            .iter()
+            .find(|l| l.name == "negative")
+            .unwrap()
+            .holds)(&edit));
+        edit.negative.base = [0.72, 0.41, 0.26];
+        edit.negative.base_source = crate::BaseSource::Sampled;
+        assert_eq!(write_floor([&edit]), NEGATIVE_LEVEL);
+        edit.negative.enabled = false;
+        assert_eq!(write_floor([&edit]), VERSION);
+        assert!(!(LEVELS
+            .iter()
+            .find(|l| l.name == "negative")
+            .unwrap()
+            .holds)(&edit));
+    }
+
+    /// A slide with the section on holds nothing, while a black
+    /// and white negative on holds the level: the slide's stage
+    /// list is the off list step for step, the mono conversion is
+    /// not.
+    #[test]
+    fn a_slide_on_holds_no_level_and_a_mono_negative_on_holds_it() {
+        let slide = Edit {
+            negative: crate::Negative::on(crate::NegativeKind::Slide),
+            ..Default::default()
+        };
+        assert_eq!(write_floor([&slide]), VERSION);
+        assert!(!(LEVELS
+            .iter()
+            .find(|l| l.name == "negative")
+            .unwrap()
+            .holds)(&slide));
+        let mono = Edit {
+            negative: crate::Negative::on(crate::NegativeKind::BlackWhiteNegative),
+            ..Default::default()
+        };
+        assert_eq!(write_floor([&mono]), NEGATIVE_LEVEL);
+        assert!((LEVELS
+            .iter()
+            .find(|l| l.name == "negative")
+            .unwrap()
+            .holds)(&mono));
     }
 }

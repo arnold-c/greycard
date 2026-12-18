@@ -8,7 +8,9 @@ use greycard_edit::curve::Channel;
 use greycard_edit::geometry::Geometry;
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
-use crate::panel::color::{preview_white, show_mixer_band, store_mixer_band, white_profile};
+use crate::panel::color::{
+    open_is_picture, preview_white, show_mixer_band, store_mixer_band, white_profile,
+};
 use crate::panel::crop::read_geometry;
 use crate::panel::cull::{control_over_frame, leave_cull};
 use crate::panel::curve::{
@@ -81,6 +83,12 @@ pub(crate) fn picture_up(develop: &mut owners::Develop, landed: &crate::panel::d
                 Some(full) => renderer.set_source_sized(texture.clone(), full),
                 None => renderer.set_source(texture.clone()),
             }
+            true
+        }
+        // A held slider's, drawn over the frame of the develop it is
+        // reduced from, so nothing of the view moves.
+        Developed::Reduced { texture, full } => {
+            renderer.set_source_sized(texture.clone(), *full);
             true
         }
     };
@@ -773,7 +781,37 @@ pub(crate) fn white_from_neutral(
 ) -> Result<(), NeutralMiss> {
     let base = own_white(&st)?;
     if let Some((own, shown)) = base.picture {
-        return picture_from_neutral(st, app, px, own, shown);
+        if open_is_picture(&st) {
+            return picture_from_neutral(st, app, px, own, shown);
+        }
+        // A converting raw Negative: the white stage on the
+        // positive left its own and shown lights here, but the
+        // panel's sliders are a raw's kelvin, not a picture's
+        // offset. The light that makes the patch grey is the
+        // Custom white to store.
+        let light = greycard_edit::white::picture_neutral(px, shown).ok_or(NeutralMiss::NoWhite)?;
+        if st.develop.target.is_some() && app.get_panel_tab() == "Masks" {
+            let Some((temperature, tint)) =
+                crate::panel::color::local_from_light(&mut st, app, light)
+            else {
+                return Err(NeutralMiss::NoWhite);
+            };
+            app.set_local_wb_on(true);
+            app.set_local_wb_kept(true);
+            app.set_local_temperature(temperature);
+            app.set_local_tint(tint);
+            drop(st);
+            app.invoke_stop_placing();
+            app.invoke_view_changed();
+            return Ok(());
+        }
+        app.set_as_shot(false);
+        app.set_temperature((light.cct as f32).clamp(2000.0, 12000.0));
+        app.set_tint((light.duv as f32).clamp(-0.05, 0.05));
+        drop(st);
+        app.invoke_stop_placing();
+        app.invoke_develop_changed();
+        return Ok(());
     }
     // Through the profile the develop used, not the file's own: a
     // neutral read through other matrices comes back as another
@@ -1205,10 +1243,11 @@ pub(crate) enum Picking {
 }
 
 /// The dropper in hand put down, with its hint; whether it was the
-/// defringe's, whose pass then wants its develop back. Part of the
-/// one way a tool on the picture is put down (`mask::put_down`), and
-/// by itself where only the dropper goes: a tab its button is not on,
-/// or another frame letting go of the mask it was a mask's.
+/// defringe's or the negative's, whose pass then wants its develop
+/// back. Part of the one way a tool on the picture is put down
+/// (`mask::put_down`), and by itself where only the dropper goes: a
+/// tab its button is not on, or another frame letting go of the mask
+/// it was a mask's.
 #[must_use]
 pub(crate) fn dropper_down(st: &mut State, app: &App) -> bool {
     st.develop.picking = None;
@@ -1218,7 +1257,7 @@ pub(crate) fn dropper_down(st: &mut State, app: &App) -> bool {
     }
     app.set_picking("".into());
     crate::panel::deliver::drop_hint(app, st);
-    kind == "Defringe"
+    kind == "Defringe" || kind == "Negative"
 }
 
 /// Whether the dropper `kind`'s button is on the panel's `tab`, with a
@@ -1228,8 +1267,8 @@ pub(crate) fn dropper_down(st: &mut State, app: &App) -> bool {
 pub(crate) fn dropper_on_tab(kind: &str, tab: &str, masked: bool) -> bool {
     match kind {
         "White" | "Curve" | "Mixer" => tab == "Develop" || (tab == "Masks" && masked),
-        "Defringe" => tab == "Develop",
-        "Focus" => tab == "Effects",
+        "Defringe" | "Negative" => tab == "Develop",
+        "Focus" | "Vignette" => tab == "Effects",
         "Range" => tab == "Masks" && masked,
         _ => false,
     }
@@ -1270,6 +1309,29 @@ pub(crate) fn dropper_reads_develop(st: &State) -> bool {
         && crate::panel::cull::standing_in(st).is_none()
 }
 
+/// Whether a dropper whose read needs its own develop may sample
+/// now: the picture on the GPU is the develop the open frame's edit
+/// currently asks for, not an earlier one. The Negative and
+/// Defringe droppers read the scan with the conversion off, which
+/// the pick asked for when it was taken up; until that develop
+/// lands, the texture is the converted picture the dropper must
+/// not read — a pick in that window is how a C-41 base came back
+/// blue-highest. Nor while another develop is still asked for and
+/// not yet sent: the debounce holds it back, and the generation
+/// has not risen for it yet. Nor where no develop could be asked
+/// for at all, which would leave the gate open on a picture no
+/// dropper's develop ever made. The other droppers read the
+/// picture on screen, so any develop of the frame is the right one
+/// for them.
+pub(crate) fn dropper_develop_current(st: &State, kind: &str) -> bool {
+    if kind != "Negative" && kind != "Defringe" {
+        return true;
+    }
+    st.develop.drawn_generation == st.develop.generation
+        && !st.develop.debounce.running()
+        && crate::panel::edit::develops_here(st)
+}
+
 /// What the status line says to a dropper pressed before the open
 /// frame's develop is up; the Neutral dropper's words are its
 /// [`NeutralMiss::Waiting`]'s.
@@ -1281,6 +1343,8 @@ pub(crate) fn waiting_said(kind: &str) -> String {
         "Range" => tr!("color range"),
         "Defringe" => tr!("defringe"),
         "Focus" => tr!("Lens blur"),
+        "Negative" => tr!("negative"),
+        "Vignette" => tr!("Vignette"),
         _ => tr!("color mixer"),
     };
     tr!("{what}: wait for the develop", what = what)
@@ -1296,6 +1360,8 @@ pub(crate) fn picking_hint(kind: &str) -> String {
             tr!("defringe is off while picking; zoom to 1:1 and click a fringe; Esc to finish")
         }
         "Focus" => tr!("Pick focus"),
+        "Negative" => tr!("click clear unexposed film; Esc to finish"),
+        "Vignette" => tr!("Pick center"),
         _ => {
             tr!(
                 "click a color for its band, drag up or down for saturation, sideways for hue; Esc to finish"
@@ -1303,6 +1369,9 @@ pub(crate) fn picking_hint(kind: &str) -> String {
         }
     }
 }
+
+/// The history step a film base sample is recorded as.
+const SAMPLE_BASE_LABEL: &str = "Sample film base";
 
 /// Whether the open frame's size is known, which the view's mapping
 /// needs: until its first develop lands it has none, and the crop's
@@ -1711,14 +1780,16 @@ pub(crate) fn show_hover(st: &mut State, app: &App) {
         return;
     }
     st.develop.hover_shown = Some(shown);
-    let marks: Vec<ScopeMark> = scope::marks(st.develop.scope, reading.color, reading.across)
-        .into_iter()
-        .map(|m| ScopeMark {
-            x: m.x,
-            y: m.y,
-            channel: m.channel as i32,
-        })
-        .collect();
+    let vector_zoom = if app.get_vector_zoom() { 2.0 } else { 1.0 };
+    let marks: Vec<ScopeMark> =
+        scope::marks_with_zoom(st.develop.scope, reading.color, reading.across, vector_zoom)
+            .into_iter()
+            .map(|m| ScopeMark {
+                x: m.x,
+                y: m.y,
+                channel: m.channel as i32,
+            })
+            .collect();
     // The same rows moved where there are as many, so the marks glide
     // to the next color (the `.slint` side animates them) rather than
     // being made anew at it.
@@ -2299,6 +2370,34 @@ pub(crate) fn install(app: &App, state: &Rc<Shared>, worker: &Rc<Worker>) {
                 leave_cull(&mut st, &app, &worker, with);
                 return;
             }
+            // The Exposure where the develop reads it (the film spends
+            // it on the negative, and the finish puts none on the
+            // print; a Bloom's threshold): a develop control then, as
+            // the film's own Exposure is, Light's switch with it. The
+            // Exposure alone is asked about: a mask's Detail asks for
+            // its planes below. Asked before the Original is put away,
+            // which would develop the edit before the move. A mask's
+            // Light is the finish's alone.
+            let light = greycard_edit::Light {
+                enabled: app.get_light_enabled(),
+                exposure: app.get_exposure(),
+                ..st.develop.edit.light
+            };
+            if st.develop.target.is_none()
+                && light.effective().exposure != st.develop.edit.light.effective().exposure
+            {
+                let mut moved = st.develop.edit.clone();
+                moved.light = light;
+                if !crate::panel::history::same_develop(&moved, &st.develop.edit)
+                    && !crate::panel::beside::develops_alike(&st, &app, &moved, &st.develop.edit)
+                {
+                    crate::panel::mask::look_edited(&mut st, &app);
+                    crate::panel::look_preview::panel_moved(&st, &app);
+                    drop(st);
+                    app.invoke_develop_changed();
+                    return;
+                }
+            }
             crate::panel::cull::leave_developed(&mut st, &app);
             crate::panel::original::off(&mut st, &app, false);
             // A look control drawn by the shader alone (Exposure, the
@@ -2331,7 +2430,8 @@ pub(crate) fn install(app: &App, state: &Rc<Shared>, worker: &Rc<Worker>) {
             // for `geometry-settled`.
             let geometry = read_geometry(&app);
             if !crate::panel::crop::geometry_held(&app)
-                && crate::panel::crop::fills_see_otherwise(&st, &geometry)
+                && (crate::panel::crop::fills_see_otherwise(&st, &geometry)
+                    || crate::panel::crop::negative_auto_sees_otherwise(&st, &geometry))
             {
                 st.develop.edit.geometry = geometry;
                 crate::panel::edit::develop_soon(
@@ -2401,6 +2501,14 @@ pub(crate) fn install(app: &App, state: &Rc<Shared>, worker: &Rc<Worker>) {
         let app_weak = app.as_weak();
         app.on_scope_selection_changed(move || {
             if let Some(app) = app_weak.upgrade() {
+                app.window().request_redraw();
+            }
+        });
+        let (state_here, app_weak) = (state.clone(), app.as_weak());
+        app.on_vector_zoom_changed(move || {
+            if let Some(app) = app_weak.upgrade() {
+                let mut st = state_here.borrow_mut();
+                show_hover(&mut st, &app);
                 app.window().request_redraw();
             }
         });
@@ -2508,8 +2616,14 @@ pub(crate) fn install(app: &App, state: &Rc<Shared>, worker: &Rc<Worker>) {
                 let hint = picking_hint(kind.as_str());
                 crate::panel::deliver::show_hint(&app, &mut state.borrow_mut(), &hint);
                 // The defringe's dropper wants the pass's input on
-                // screen, not its output: see `edit_to_develop`.
-                if kind == "Defringe" {
+                // screen, not its output, and the negative's wants
+                // the scan with the conversion off: see
+                // `edit_to_develop`.
+                if kind == "Defringe" || kind == "Negative" {
+                    // That develop goes at once, not after the
+                    // sliders' rest: the pick a moment later must
+                    // read it, not the picture on screen.
+                    state.borrow_mut().develop.send_now = true;
                     app.invoke_develop_changed();
                 }
             }
@@ -2527,7 +2641,7 @@ pub(crate) fn install(app: &App, state: &Rc<Shared>, worker: &Rc<Worker>) {
             if picking == "White" && crate::panel::color::white_refused(&st, &app) {
                 return;
             }
-            if !dropper_reads_develop(&st) {
+            if !dropper_reads_develop(&st) || !dropper_develop_current(&st, picking.as_str()) {
                 crate::panel::deliver::show_hint(&app, &mut st, &waiting_said(picking.as_str()));
                 return;
             }
@@ -2543,6 +2657,21 @@ pub(crate) fn install(app: &App, state: &Rc<Shared>, worker: &Rc<Worker>) {
                 drop(st);
                 app.invoke_stop_placing();
                 app.invoke_develop_changed();
+                return;
+            }
+            // Pick center takes the place, not the picture there: the
+            // vignette centered on it, the tool put down. A press off
+            // the picture leaves it in hand.
+            if picking == "Vignette" {
+                let Some(((u, v), _)) = view_to_frame(&st, &app, x, y) else {
+                    return;
+                };
+                tracing::info!("vignette center at ({u:.3}, {v:.3}) of the frame");
+                app.set_vignette_center_x(u);
+                app.set_vignette_center_y(v);
+                drop(st);
+                app.invoke_stop_placing();
+                app.invoke_view_changed();
                 return;
             }
             // The color pick's square is the size chosen beside it;
@@ -2632,8 +2761,47 @@ pub(crate) fn install(app: &App, state: &Rc<Shared>, worker: &Rc<Worker>) {
                         app.set_lens_defringe_green_center(hue);
                     }
                     // No word about it: the Center slider has moved,
-                    // and it carries the number.
+                    // and it carries the number. The move changes no
+                    // pixel — the pass is off while this dropper is
+                    // out — so it asks for no develop: a pick after
+                    // this one reads the same picture, and a develop
+                    // in between would only make it wait for the
+                    // same pixels. The move is still recorded, so
+                    // the sidecar keeps it.
+                    crate::panel::edit::schedule_save(&mut st, app.as_weak());
+                }
+                "Negative" => {
+                    // The base is the clear film's, read off the scan
+                    // with the conversion off: see `edit_to_develop`.
+                    // The sample is the 41x41 mean `sample_view_at`
+                    // reads at reach 20, not the median the conversion
+                    // would want: the viewport sampler reads a mean,
+                    // and a median needs an engine measurement that
+                    // does not exist yet.
+                    let Some(base) = sample_view_at(&st, &app, x, y, 20) else {
+                        return;
+                    };
+                    // A move on the panel the save has yet to record
+                    // is a step first, as a preset over it records
+                    // it; the sample itself is a step of its own,
+                    // under its name.
+                    crate::panel::edit::record_panel(&mut st, &app);
+                    app.set_negative_base_r(base[0]);
+                    app.set_negative_base_g(base[1]);
+                    app.set_negative_base_b(base[2]);
+                    app.set_negative_base_source("sampled".into());
+                    app.set_negative_base_color(
+                        crate::panel::edit::negative_base_swatch(base),
+                    );
+                    let edit = read_edit(&app, &st.develop.edit, st.develop.target);
+                    if let Some(c) = st.current
+                        && let Some(edit) = crate::panel::edit::panel_state(&mut st, edit)
+                        && let Some(mut line) = st.line_mut(c)
+                    {
+                        line.record_as(edit, Some(SAMPLE_BASE_LABEL.to_string()));
+                    }
                     drop(st);
+                    app.invoke_stop_placing();
                     app.invoke_develop_changed();
                 }
                 "Range" => {

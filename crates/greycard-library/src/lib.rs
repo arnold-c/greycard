@@ -125,7 +125,7 @@ pub type Result<T> = std::result::Result<T, Error>;
 /// [`MIGRATIONS`] holds those, and a library they reach is brought up
 /// in place, its rows marked for the next pass to fill. A newer one
 /// is refused.
-pub const SCHEMA_VERSION: i32 = 35;
+pub const SCHEMA_VERSION: i32 = 36;
 
 /// `taken_at`'s expression, one text for [`SCHEMA`] and the step from
 /// schema 11 both: `taken` moved by `shift` seconds, worked out by
@@ -301,7 +301,7 @@ macro_rules! taken_at {
 /// its folder reads its maker note once and nothing else of the file;
 /// until then Stack bursts reads the sequence of an unread row itself.
 ///
-/// Schema 35 adds `gps_lat`, `gps_lon` and `gps_alt`: where the
+/// Schema 36 adds `gps_lat`, `gps_lon` and `gps_alt`: where the
 /// camera's GPS put the frame (`Probe::gps`), NULL for none, so the
 /// geotag sheet knows which frames have a position without reading a
 /// header. Where the step adds them,
@@ -496,17 +496,24 @@ const MIGRATIONS: &[(i32, &str)] = &[
         "UPDATE files SET style_read = 0
              WHERE make LIKE 'OLYMPUS%' OR make LIKE 'OM Digital%';",
     ),
+    // A DNG's own `BaselineExposure` now goes into the lift a new edit
+    // of it starts with (`baseline::file_lift`): read the start of every
+    // DNG row again, once.
+    (
+        34,
+        "UPDATE files SET lift = NULL WHERE lower(name) LIKE '%.dng';",
+    ),
     // The camera's GPS comes in NULL
     // (`COLUMNS_ADDED`); where they are added, every row's EXIF is
     // read again once (`WHEN_ADDED`).
-    (34, ""),
+    (35, ""),
 ];
 
 /// The statements a step runs only where it added its columns
 /// ([`COLUMNS_ADDED`]): a read again of what the columns are for, which
 /// a library that already has them (one a build of this schema wrote
 /// and an older one marked back) has made already.
-const WHEN_ADDED: &[(i32, &str)] = &[(34, "UPDATE files SET exif_unread = 1;")];
+const WHEN_ADDED: &[(i32, &str)] = &[(35, "UPDATE files SET exif_unread = 1;")];
 
 /// The columns a step adds, by the version it steps from: added before
 /// the step's statements, and only where the table lacks them, so a
@@ -524,9 +531,9 @@ const COLUMNS_ADDED: &[(i32, &str, &str)] = &[
     (32, "style_recipe", "TEXT"),
     (33, "bracket", "TEXT"),
     (33, "shot", "INTEGER"),
-    (34, "gps_lat", "REAL"),
-    (34, "gps_lon", "REAL"),
-    (34, "gps_alt", "REAL"),
+    (35, "gps_lat", "REAL"),
+    (35, "gps_lon", "REAL"),
+    (35, "gps_alt", "REAL"),
 ];
 
 /// [`COLUMNS_ADDED`]'s for the step from `from`, each where `files`
@@ -1127,7 +1134,10 @@ impl Exif {
             mosaic: None,
             focus: None,
             start: FrameStart {
-                lift: greycard_edit::baseline::lift(probe.exposure_lift),
+                lift: greycard_edit::baseline::start_lift(
+                    probe.exposure_lift,
+                    greycard_edit_io::on_disk::file_lift_of(Some(probe)),
+                ),
                 own_render: probe.own_render,
             },
             gps: probe.gps.map(Position::from),

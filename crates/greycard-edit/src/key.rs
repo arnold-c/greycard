@@ -85,7 +85,10 @@ pub const DEVELOP_RECIPE: u32 = 8;
 /// 8: Texture's wider epsilon and soft knee, by the engine's recipes
 /// (0x800f and 0x8010), as at 3: the Detail section is past the masks'
 /// tap.
-pub const PROCESS_KEYED: u32 = 8;
+/// 9: the X-Trans CA's shift fitted as a lens and its guards widened
+/// above green's noise, by the engine's recipes (0x8011 and 0x8012), as
+/// at 7.
+pub const PROCESS_KEYED: u32 = 9;
 
 /// The processes re-keyed by [`greycard_core::decode::DNG_DECODE`]
 /// rather than a recipe, each with the version raised for it: the
@@ -148,6 +151,16 @@ pub const ASPECT_FRAME: &str = "aspect-frame-1";
 /// a newer build that has that version keys it apart from the picture
 /// kept here. 1: the first, 2026-11-19.
 pub const HIGHLIGHT_FILL: &str = "highlight-fill-1";
+
+/// The aggressive hot pixel repair, by version: taken into the key of
+/// an edit that asks for it ([`crate::HotPixels::Aggressive`]), so the
+/// pictures kept of such an edit are made again when it changes, and
+/// those of every other edit are kept. The normal repair is the
+/// pipeline's own, under [`DEVELOP_RECIPE`]. 1: the gate falling to
+/// four sigmas on a frame dense with defects, a defect's bleed not
+/// sparing it, and a defect of several sites of one color taken,
+/// 2026-12-13.
+pub const HOT_PIXELS_AGGRESSIVE: &str = "hot-pixels-aggressive-1";
 
 /// The crop in force at a size other than the source's, by version:
 /// taken into the key of an edit whose crop could come out otherwise
@@ -466,7 +479,12 @@ impl Edit {
             hasher.update(&(HIGHLIGHT_FILL.len() as u64).to_le_bytes());
             hasher.update(HIGHLIGHT_FILL.as_bytes());
         }
-        if let Some(look_read) = look_read.filter(|_| !self.look_lut.lut.is_none()) {
+        if self.hot_pixels == crate::HotPixels::Aggressive {
+            hasher.update(b"hot pixels aggressive\0");
+            hasher.update(&(HOT_PIXELS_AGGRESSIVE.len() as u64).to_le_bytes());
+            hasher.update(HOT_PIXELS_AGGRESSIVE.as_bytes());
+        }
+        if let Some(look_read) = look_read.filter(|_| self.look_lut.acting().is_some()) {
             hasher.update(b"look read\0");
             hasher.update(&(look_read.len() as u64).to_le_bytes());
             hasher.update(look_read.as_bytes());
@@ -547,6 +565,33 @@ mod tests {
 
     fn key(edit: &Edit, lenses: Option<&str>) -> u64 {
         edit.develop_key_with(&[], lenses)
+    }
+
+    /// The Negative section is in the key when it is on, and out of
+    /// it when it is off: a normal positive's key is the one it had
+    /// before the section existed, because the off section writes
+    /// nothing.
+    #[test]
+    fn a_negative_on_changes_the_key_and_a_negative_off_keeps_it() {
+        let plain = Edit::default();
+        assert!(!plain.to_json().contains("\"negative\""));
+        let plain_key = key(&plain, None);
+        let mut on = plain.clone();
+        on.negative = crate::Negative::on(crate::NegativeKind::ColorNegative);
+        on.negative.base = [0.72, 0.41, 0.26];
+        on.negative.base_source = crate::BaseSource::Sampled;
+        assert_ne!(key(&on, None), plain_key);
+        // Off again, with the base kept for when it goes back on: the
+        // picture is the positive, but the kept base is in the key,
+        // as any other kept value is.
+        on.negative.enabled = false;
+        assert_ne!(key(&on, None), plain_key);
+        // The version is zeroed in the key: two edits differing only
+        // in the version they were written at have the same key.
+        let old = Edit::from_json(r#"{"version": 10, "light": {"exposure": 0.5}}"#).unwrap();
+        let mut v10 = old.clone();
+        v10.version = 10;
+        assert_eq!(key(&old, None), key(&v10, None));
     }
 
     /// A mask's Refine edge is another picture: the key moves with it,
@@ -741,7 +786,10 @@ mod tests {
             key_before_the_aspect_frame(&edit),
             "the key as it was"
         );
-        edit.look_lut.lut = crate::look::LutChoice::None;
+        // Switched off, no table is read.
+        edit.look_lut.enabled = false;
+        assert_eq!(key(&edit, None), key_before_the_aspect_frame(&edit));
+        edit.look_lut = Default::default();
         assert_eq!(key(&edit, None), key_before_the_aspect_frame(&edit));
     }
 

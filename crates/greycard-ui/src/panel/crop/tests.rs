@@ -2121,13 +2121,11 @@ fn straighten_levels_the_line_where_it_lies() {
     assert!((app.get_geo_angle() - first).abs() < 0.1);
 }
 
-/// A crop the view's whole width has its side handles at the
-/// view's edges, where the Hide panel arrows sit, and one its whole
-/// height its bottom handle under the strip's: with the crop in
-/// hand the arrows move off them, so a press there is the handle's,
-/// and the arrow still works where it went.
+/// A crop the view's whole width has its side handles at the view's
+/// edges, and one its whole height its bottom handle over the strip's
+/// bar. Nothing lies over them, so a press there is the handle's.
 #[test]
-fn a_crops_edge_handles_are_not_under_the_edge_arrows() {
+fn a_crops_edge_handles_take_their_presses() {
     let app = window(1);
     let (_state, _worker) = retouch_state(&app);
     let view = ElementHandle::find_by_element_type_name(&app, "Viewport")
@@ -2151,12 +2149,9 @@ fn a_crops_edge_handles_are_not_under_the_edge_arrows() {
         assert_eq!(*pressed.borrow(), [id], "the side handle at {x}");
     }
     assert!(!app.get_left_hidden());
-    let (at, arrow) = crate::testing::by_id(&app, "App::left-arrow");
-    crate::testing::click(&app, at.x + arrow.width / 2.0, at.y + arrow.height / 2.0);
-    assert!(app.get_left_hidden(), "the arrow, moved, still works");
-    // A crop the view's whole height: its bottom handle is under
-    // the strip's arrow, which moves along the foot the same way.
-    app.set_left_hidden(false);
+    // A crop the view's whole height: its bottom handle is unobstructed
+    // because the filmstrip collapse control sits in StripBar (and the
+    // expand handle sits below the viewport).
     app.set_crop_left(size.width / 2.0 - 100.0);
     app.set_crop_top(0.0);
     app.set_crop_width(200.0);
@@ -2165,12 +2160,10 @@ fn a_crops_edge_handles_are_not_under_the_edge_arrows() {
     crate::testing::click(&app, base.x + size.width / 2.0, base.y + size.height - 5.0);
     assert_eq!(*pressed.borrow(), [5], "the bottom handle");
     assert!(!app.get_strip_hidden());
-    let (at, arrow) = crate::testing::by_id(&app, "App::strip-arrow");
-    crate::testing::click(&app, at.x + arrow.width / 2.0, at.y + arrow.height / 2.0);
-    assert!(
-        app.get_strip_hidden(),
-        "the strip's arrow, moved, still works"
-    );
+    crate::testing::click_id(&app, "StripBar::strip-collapse");
+    assert!(app.get_strip_hidden(), "the strip bar hides the strip");
+    crate::testing::click_id(&app, "App::bottom-strip");
+    assert!(!app.get_strip_hidden(), "the bottom handle restores it");
 }
 
 /// One frame of a 4:3 source, sidecars written, in the Crop tab
@@ -2183,7 +2176,7 @@ fn four_three(
     App,
     Rc<crate::Shared>,
     std::path::PathBuf,
-    std::path::PathBuf,
+    crate::testing::Scratch,
 ) {
     let dir = crate::testing::scratch_dir(name);
     let raw = dir.join("P1010001.ORF");
@@ -2649,91 +2642,19 @@ fn a_turn_slider_dropped_mid_move_leaves_no_grid() {
     }
 }
 
-/// A drag of the crop's bottom handle down past the strip's arrow
-/// leaves the arrow where it was until the handle is let go: the
-/// arrow steps off the handles by where the crop is, and read live
-/// it hopped aside and back each time the moving edge crossed its
-/// band. Once the handle is down, it steps off as before.
-#[test]
-fn the_strip_arrow_stays_put_while_a_crop_handle_is_held() {
-    use slint::platform::{PointerEventButton, WindowEvent};
-    let app = window(1);
-    let (_state, _worker) = retouch_state(&app);
-    let view = ElementHandle::find_by_element_type_name(&app, "Viewport")
-        .next()
-        .expect("the viewport is on screen");
-    let (base, size) = (view.absolute_position(), view.size());
-    app.set_crop_mode(true);
-    app.set_crop_left(size.width / 2.0 - 100.0);
-    app.set_crop_top(0.0);
-    app.set_crop_width(200.0);
-    let start = size.height - 100.0;
-    app.set_crop_height(start);
-    // The crop follows the handle, as the render step would set it.
-    {
-        let weak = app.as_weak();
-        app.on_crop_dragged(move |i, _dx, dy| {
-            assert_eq!(i, 5, "the bottom handle is the one dragged");
-            let app = weak.upgrade().unwrap();
-            app.set_crop_height((start + dy).min(size.height));
-        });
-    }
-    app.on_crop_pressed(|_| {});
-    app.on_crop_released(|| {});
-    let arrow_x = || {
-        ElementHandle::find_by_element_id(&app, "App::strip-arrow")
-            .next()
-            .expect("the strip's arrow is on screen")
-            .absolute_position()
-            .x
-    };
-    let rest = arrow_x();
-    let x = base.x + size.width / 2.0;
-    let at = |y: f32| slint::LogicalPosition::new(x, base.y + y);
-    let button = PointerEventButton::Left;
-    app.window().dispatch_event(WindowEvent::PointerMoved {
-        position: at(start),
-    });
-    app.window().dispatch_event(WindowEvent::PointerPressed {
-        position: at(start),
-        button,
-    });
-    // Down past the foot and back up over it, through the band where
-    // the arrow steps aside, a few pixels at a time.
-    let mut path: Vec<f32> = (0..=30).map(|k| start + 4.0 * k as f32).collect();
-    path.extend((0..=20).map(|k| size.height + 20.0 - 4.0 * k as f32));
-    path.extend((0..=10).map(|k| size.height - 60.0 + 6.0 * k as f32));
-    for &y in &path {
-        app.window()
-            .dispatch_event(WindowEvent::PointerMoved { position: at(y) });
-        assert_eq!(arrow_x(), rest, "the arrow held still at y {y}");
-    }
-    let last = *path.last().unwrap();
-    app.window().dispatch_event(WindowEvent::PointerReleased {
-        position: at(last),
-        button,
-    });
-    assert!(
-        (app.get_crop_height() - size.height).abs() < 1.0,
-        "the drag ended at the foot"
-    );
-    assert_ne!(arrow_x(), rest, "let go, the arrow steps off the handle");
-}
-
 /// The handles taken away mid-drag, by the camera's JPEG standing in
-/// or by the Original key, end the drag as a release would: the
-/// held handle is gone and hears no release, and the arrows were
-/// left reading the crop at the press for good. With the handles
-/// back, the strip's arrow steps off the crop as it stands.
+/// or by the Original key, end the drag as a release would: the held
+/// handle is gone and hears no release, so the drop is said once, with
+/// the handles, and nothing is left waiting on it.
 #[test]
-fn a_crop_drag_the_camera_jpeg_ends_lets_the_arrows_go() {
+fn a_crop_drag_the_camera_jpeg_ends_is_dropped_once() {
     handles_leave_mid_drag("placeholder");
 }
 
-/// [`a_crop_drag_the_camera_jpeg_ends_lets_the_arrows_go`] under the
+/// [`a_crop_drag_the_camera_jpeg_ends_is_dropped_once`] under the
 /// Original key.
 #[test]
-fn a_crop_drag_the_original_ends_lets_the_arrows_go() {
+fn a_crop_drag_the_original_ends_is_dropped_once() {
     handles_leave_mid_drag("original");
 }
 
@@ -2762,14 +2683,6 @@ fn handles_leave_mid_drag(trigger: &str) {
         app.on_crop_released(move || *released.borrow_mut() += 1);
     }
     app.on_crop_dragged(|_, _, _| {});
-    let arrow_x = || {
-        ElementHandle::find_by_element_id(&app, "App::strip-arrow")
-            .next()
-            .expect("the strip's arrow is on screen")
-            .absolute_position()
-            .x
-    };
-    let rest = arrow_x();
     let gone = |on: bool| match trigger {
         "placeholder" => app.set_placeholder(on),
         _ => app.set_original_on(on),
@@ -2795,13 +2708,6 @@ fn handles_leave_mid_drag(trigger: &str) {
         *released.borrow(),
         1,
         "{trigger}: the drag ended once, with the handles"
-    );
-    // The crop's foot onto the strip's arrow: it steps aside.
-    app.set_crop_height(size.height);
-    assert_ne!(
-        arrow_x(),
-        rest,
-        "{trigger}: the arrow reads the crop as it stands"
     );
 }
 

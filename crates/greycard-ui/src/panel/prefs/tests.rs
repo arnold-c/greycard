@@ -4,17 +4,8 @@ use crate::SortMenu;
 use greycard_edit::Placement;
 use slint::Model;
 
-fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "greycard-prefs-{name}-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+fn scratch(name: &str) -> greycard_core::testing::Scratch {
+    greycard_core::testing::Scratch::new(&format!("prefs-{name}"))
 }
 
 /// Four frames: two with a sidecar beside, one under the hidden
@@ -133,7 +124,14 @@ fn the_lens_switch_decides_a_new_edits_lens_section() {
 /// and no state (§724), frame 3 none; frame 0 open.
 fn listed_with_lens_on(
     name: &str,
-) -> (PathBuf, Vec<PathBuf>, App, Rc<Shared>, Rc<Worker>, Vec<u8>) {
+) -> (
+    crate::testing::Scratch,
+    Vec<PathBuf>,
+    App,
+    Rc<Shared>,
+    Rc<Worker>,
+    Vec<u8>,
+) {
     let dir = scratch(name);
     let files: Vec<PathBuf> = (0..4)
         .map(|i| dir.join(format!("DSC_{i:04}.NEF")))
@@ -741,7 +739,7 @@ fn the_start_row_takes_a_chosen_folder_or_the_last() {
     assert_eq!(app.get_start_choice(), START_LAST);
     // A folder picked, shown under the row.
     let dir = scratch("start");
-    START_CHOSEN_IN_TEST.with(|c| *c.borrow_mut() = Some(Some(dir.clone())));
+    START_CHOSEN_IN_TEST.with(|c| *c.borrow_mut() = Some(Some(dir.to_path_buf())));
     app.invoke_start_picked(START_CHOSEN.into());
     assert_eq!(app.get_start_choice(), START_CHOSEN);
     let shown = crate::report::path_shown(&dir);
@@ -828,7 +826,8 @@ fn the_move_on_switch_in_view_is_the_settings_one() {
 
     // Kept as it is flipped, as `prefs::keep` writes it, and read back
     // into the next window as the start reads it.
-    let path = scratch("move-on").join("settings.toml");
+    let dir = scratch("move-on");
+    let path = dir.join("settings.toml");
     let flipped = state.borrow().culling.cull_move_on;
     settings::Settings::change_at(&path, |s| s.cull_move_on = flipped);
     let read = settings::Settings::load_from(&path);
@@ -1585,7 +1584,7 @@ fn kept_window() -> (
     Rc<Shared>,
     Rc<Worker>,
     slint::Timer,
-    std::path::PathBuf,
+    crate::testing::Scratch,
 ) {
     let (app, state, worker, timer, _, dir) = kept_window_over(None);
     (app, state, worker, timer, dir)
@@ -1601,7 +1600,7 @@ fn kept_window_over(
     Rc<Worker>,
     slint::Timer,
     crate::panel::startup::Choices,
-    std::path::PathBuf,
+    crate::testing::Scratch,
 ) {
     let dir = crate::testing::scratch_dir("choices-kept");
     let file = dir.join("settings.json");
@@ -2228,74 +2227,4 @@ fn the_wheel_switch_off_only_scrolls() {
     app.invoke_wheel_resizes_changed();
     wheel(&app, -60.0, true);
     assert_eq!(app.get_grid_cell(), cell);
-}
-
-/// Hide panel arrows until hovered: a panel's arrow is quiet, the
-/// panel shown or put away by any key, as all three are after Tab,
-/// and still shows under the pointer; flipping the switch changes the
-/// arrow at once.
-#[test]
-fn the_panels_arrows_go_quiet_under_the_switch() {
-    use crate::testing::{press, settle};
-    use slint::platform::{Key, WindowEvent};
-    crate::testing::drawing_backend();
-    let (app, _state, _worker) = develop_window();
-    // Whether the left panel's arrow is drawn (the right sidebar has
-    // none): any pixel of its box unlike the canvas just right of it.
-    let drawn = |app: &App, hover: bool| {
-        settle(app);
-        let arrow = i_slint_backend_testing::ElementHandle::find_by_accessible_label(
-            app,
-            &crate::i18n::text("Left panel"),
-        )
-        .next()
-        .expect("the left panel's arrow");
-        let (at, size) = (arrow.absolute_position(), arrow.size());
-        if hover {
-            app.window().dispatch_event(WindowEvent::PointerMoved {
-                position: slint::LogicalPosition::new(
-                    at.x + size.width / 2.0,
-                    at.y + size.height / 2.0,
-                ),
-            });
-        }
-        let shot = app.window().take_snapshot().expect("a drawing backend");
-        let scale = app.window().scale_factor();
-        let px = |v: f32| (v * scale).round() as usize;
-        let width = shot.width() as usize;
-        let pixel = |x: usize, y: usize| shot.as_slice()[y * width + x];
-        let ground = pixel(px(at.x + size.width) + 4, px(at.y + size.height / 2.0));
-        (px(at.y)..px(at.y + size.height))
-            .any(|y| (px(at.x)..px(at.x + size.width)).any(|x| pixel(x, y) != ground))
-    };
-    let flip = |app: &App, on: bool| {
-        app.set_quiet_arrows(on);
-        app.invoke_quiet_arrows_changed();
-    };
-    assert!(!app.get_quiet_arrows(), "off by default");
-    assert!(drawn(&app, false), "off: a showing panel's arrow");
-    flip(&app, true);
-    assert!(!drawn(&app, false), "on: a showing panel's arrow quiet");
-    assert!(drawn(&app, true), "and found under the pointer");
-    flip(&app, false);
-    press(&app, Key::F7);
-    assert!(app.get_left_hidden());
-    assert!(drawn(&app, false), "off: the arrow stays");
-    flip(&app, true);
-    assert!(!drawn(&app, false), "on: quiet at once");
-    assert!(drawn(&app, true), "and found under the pointer");
-    // Tab with the panel away and back: quiet throughout.
-    press(&app, Key::Tab);
-    assert!(!drawn(&app, false), "all away");
-    press(&app, Key::Tab);
-    assert!(app.get_left_hidden(), "F7's panel stays away");
-    assert!(!drawn(&app, false), "still away by hand");
-    // Shown again, still quiet.
-    press(&app, Key::F7);
-    assert!(!app.get_left_hidden());
-    assert!(!drawn(&app, false), "shown again, still quiet");
-    // Off with the panel away: back at once.
-    press(&app, Key::F7);
-    flip(&app, false);
-    assert!(drawn(&app, false), "off again: the arrow back");
 }

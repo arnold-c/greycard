@@ -90,6 +90,11 @@ pub struct Settings {
     /// The panel's sections folded away, by the names the panel
     /// keeps them under.
     pub collapsed: Vec<String>,
+    /// Sections that start folded (`panel::edit::FOLDED_BY_DEFAULT`)
+    /// the user has opened: absence from `collapsed` alone cannot
+    /// tell never-seen from deliberately opened.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unfolded: Vec<String>,
     /// Each view's sections in the order the user dragged them into, by
     /// the names `panel::order` gives them: only a view whose order is
     /// not its first. Read leniently: a view's order that is no list of
@@ -111,11 +116,6 @@ pub struct Settings {
     /// others of its tab. Off by default. Written as the switch is
     /// flipped.
     pub one_section: bool,
-    /// Whether the panels' arrows, shown or put away, show only under
-    /// the pointer, as all three do once everything is away. Off by
-    /// default.
-    /// Written as the switch is flipped.
-    pub quiet_arrows: bool,
     /// The grid's cell, logical pixels: the zoom it was left at.
     pub grid_cell: f32,
     /// Whether Ctrl and the wheel size the grid's cells. On by
@@ -124,6 +124,9 @@ pub struct Settings {
     /// flipped.
     #[serde(default = "on", deserialize_with = "bool_on_leniently")]
     pub grid_wheel: bool,
+    /// Whether the photo info card is expanded (persisted on click).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) info_expanded: bool,
     /// How many tiles go across the lightbox, as it was left. Held to
     /// the lightbox's own range when read.
     pub lightbox_across: i32,
@@ -133,10 +136,13 @@ pub struct Settings {
     pub range_sample: i32,
     /// The left pane, the develop panel and the strip, each as put
     /// away (F7, F8, F6, Tab for all three) or not when the window
-    /// closed.
+    /// closed. `hide_strip` is the strip under one picture (the Loupe,
+    /// Compare, and Develop); `hide_grid_strip` the one under Library's
+    /// grid, kept apart, and showing in a file from before it.
     pub hide_left: bool,
     pub hide_right: bool,
     pub hide_strip: bool,
+    pub hide_grid_strip: bool,
     /// Per-workspace sidebar fold state (`[left, right]` hidden) for
     /// `"library"` (its grid, Loupe and Compare alike) and `"develop"`; a
     /// `"cull"` from an earlier build is let be. Missing entries fall back to
@@ -264,6 +270,15 @@ pub struct Settings {
         deserialize_with = "strings_leniently"
     )]
     pub filter_tabs: Vec<String>,
+    /// The same for the Loupe and Compare (the one-picture views, the
+    /// lightbox's loupe among them), kept apart from the grid's: empty
+    /// by default, and in a file from before it, so they start shut.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "strings_leniently"
+    )]
+    pub filter_tabs_loupe: Vec<String>,
     /// Whether a folder chosen in a root's tree in the left pane opens
     /// with the frames of the folders under it too, or only its own.
     /// Off by default: a folder's own frames are the cheap way into a
@@ -918,6 +933,9 @@ pub struct ImportChoices {
     pub backup: String,
     /// The develop preset by name, empty for none.
     pub preset: String,
+    /// Which files it takes, by `import::Kinds`'s key: "All" or
+    /// "Raws".
+    pub kinds: String,
 }
 
 impl Default for ImportChoices {
@@ -928,6 +946,7 @@ impl Default for ImportChoices {
             name: "{name}".into(),
             backup: String::new(),
             preset: String::new(),
+            kinds: crate::import::Kinds::ALL.into(),
         }
     }
 }
@@ -956,17 +975,19 @@ impl Default for Settings {
             actual_pixels: false,
             keep_zoom: false,
             collapsed: Vec::new(),
+            unfolded: Vec::new(),
             section_orders: Default::default(),
             shares: Default::default(),
             one_section: false,
-            quiet_arrows: false,
             grid_cell: crate::grid::CELL,
             grid_wheel: true,
+            info_expanded: false,
             lightbox_across: crate::lightbox::ACROSS,
             range_sample: crate::panel::viewport::SAMPLE_SIZES[0],
             hide_left: false,
             hide_right: false,
             hide_strip: false,
+            hide_grid_strip: false,
             sidebars: Default::default(),
             library_right_set: None,
             left_width: None,
@@ -988,6 +1009,7 @@ impl Default for Settings {
             filter_bar: true,
             filter_columns: Vec::new(),
             filter_tabs: Vec::new(),
+            filter_tabs_loupe: Vec::new(),
             folder_tree_subfolders: false,
             profiles_all_cameras: false,
             thumb_cache_mb: greycard_library::thumbs::DEFAULT_CAP / (1024 * 1024),
@@ -1615,17 +1637,19 @@ mod tests {
             actual_pixels: true,
             keep_zoom: true,
             collapsed: vec!["grain".into(), "demosaic".into()],
+            unfolded: vec!["negative".into()],
             section_orders: Default::default(),
             shares: [("presets".to_string(), 1.5), ("history".to_string(), 0.5)].into(),
             one_section: true,
-            quiet_arrows: true,
             grid_cell: 256.0,
             grid_wheel: false,
+            info_expanded: true,
             lightbox_across: 5,
             range_sample: 21,
             hide_left: true,
             hide_right: false,
             hide_strip: true,
+            hide_grid_strip: true,
             sidebars: [("develop".to_string(), [true, true])].into(),
             library_right_set: Some(true),
             left_width: Some(300.0),
@@ -1659,6 +1683,7 @@ mod tests {
             filter_bar: false,
             filter_columns: vec!["iso".into(), "camera".into()],
             filter_tabs: vec!["attribute".into(), "metadata".into()],
+            filter_tabs_loupe: vec!["text".into()],
             folder_tree_subfolders: true,
             profiles_all_cameras: true,
             thumb_cache_mb: 1024,
@@ -1670,6 +1695,7 @@ mod tests {
                 name: "{date}-{seq}".into(),
                 backup: "/mnt/backup".into(),
                 preset: "Faded film".into(),
+                kinds: "Raws".into(),
             },
             filter: crate::filter::Saved {
                 stars: 3,
@@ -2166,6 +2192,34 @@ mod tests {
             serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         assert_eq!(text["edit_in"], serde_json::json!(["/opt/gimp"]));
         crate::testing::remove_dir_retry(&dir);
+    }
+
+    /// `info_expanded` defaults to false, is omitted when false, and round-trips when true.
+    #[test]
+    fn the_photo_cards_state_is_kept_in_the_file() {
+        let read: Settings = serde_json::from_str("{}").unwrap();
+        assert!(!read.info_expanded);
+        let shut = serde_json::to_string(&Settings::default()).unwrap();
+        assert!(!shut.contains("info_expanded"), "shut is not written");
+        let open = Settings {
+            info_expanded: true,
+            ..Settings::default()
+        };
+        let text = serde_json::to_string(&open).unwrap();
+        let read: Settings = serde_json::from_str(&text).unwrap();
+        assert!(read.info_expanded);
+    }
+
+    /// Older settings files containing the removed `quiet_arrows` field
+    /// still deserialize cleanly and drop the field on the next write.
+    #[test]
+    fn a_file_with_the_arrows_switch_still_reads() {
+        let text = r#"{"ui_scale": 150, "quiet_arrows": true, "one_section": true}"#;
+        let read: Settings = serde_json::from_str(text).expect(text);
+        assert_eq!(read.ui_scale, 150);
+        assert!(read.one_section);
+        let written = serde_json::to_string(&read).unwrap();
+        assert!(!written.contains("quiet_arrows"));
     }
 
     /// The wheel's switch: a file without it, or with a value of the

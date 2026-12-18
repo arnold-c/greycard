@@ -322,7 +322,7 @@ pub(super) fn aberrated_frame(width: usize, height: usize) -> RawFrame {
 }
 
 /// [`aberrated_frame`] on `pattern`.
-fn aberrated_frame_on(
+pub(super) fn aberrated_frame_on(
     pattern: greycard_core::raw::CfaPattern,
     width: usize,
     height: usize,
@@ -3877,7 +3877,12 @@ fn a_base_taken_back_on_the_gpu_is_uploaded_again_and_develops_as_a_fresh_one() 
 
 /// A scratch folder with linear DNGs of our own named `names`, each
 /// `width` by `height`: raws the worker decodes from the disk.
-fn dngs(what: &str, names: &[&str], width: usize, height: usize) -> (PathBuf, Vec<PathBuf>) {
+fn dngs(
+    what: &str,
+    names: &[&str],
+    width: usize,
+    height: usize,
+) -> (crate::testing::Scratch, Vec<PathBuf>) {
     let dir = crate::testing::scratch_dir(what);
     let paths = names
         .iter()
@@ -5791,7 +5796,8 @@ fn develop_and_walk(
     (greycard_render::export::Rendered, Vec<String>),
     (greycard_render::export::Rendered, Vec<String>),
 ) {
-    let empty = crate::testing::scratch_dir(what).join("models");
+    let dir = crate::testing::scratch_dir(what);
+    let empty = dir.join("models");
     std::fs::create_dir_all(&empty).unwrap();
     let settings = greycard_render::export::Settings {
         format: greycard_render::export::Format::Tiff,
@@ -6414,7 +6420,9 @@ fn a_masks_sharpen_delta_is_made_on_both_paths() {
     };
     let picture = |image: &Developed, gpu: &Option<greycard_gpu::Context>| -> Vec<f32> {
         match image {
-            Developed::Texture(t) => read_viewport(gpu.as_ref().unwrap(), t).data,
+            Developed::Texture(t) | Developed::Reduced { texture: t, .. } => {
+                read_viewport(gpu.as_ref().unwrap(), t).data
+            }
             Developed::Halves(h) => h
                 .pixels
                 .chunks(4)
@@ -7159,7 +7167,7 @@ fn fill_worker(
     value: f32,
 ) -> (
     Worker,
-    PathBuf,
+    crate::testing::Scratch,
     PathBuf,
     std::sync::mpsc::Receiver<String>,
     std::sync::mpsc::Sender<()>,
@@ -7174,7 +7182,7 @@ fn fill_worker_at(
     size: (usize, usize),
 ) -> (
     Worker,
-    PathBuf,
+    crate::testing::Scratch,
     PathBuf,
     std::sync::mpsc::Receiver<String>,
     std::sync::mpsc::Sender<()>,
@@ -7196,7 +7204,7 @@ fn fill_worker_noting(
     (width, height): (usize, usize),
 ) -> (
     Worker,
-    PathBuf,
+    crate::testing::Scratch,
     PathBuf,
     std::sync::mpsc::Receiver<String>,
     std::sync::mpsc::Sender<()>,
@@ -8782,7 +8790,12 @@ fn a_canceled_set_is_not_tried_again_at_512() {
 fn sky_frames(
     what: &str,
     names: &[(&str, Option<u8>)],
-) -> (PathBuf, Vec<PathBuf>, Edit, greycard_ai::Store) {
+) -> (
+    crate::testing::Scratch,
+    Vec<PathBuf>,
+    Edit,
+    greycard_ai::Store,
+) {
     use greycard_edit::mask::Component;
     let files: Vec<&str> = names.iter().map(|(n, _)| *n).collect();
     let (dir, paths) = dngs(what, &files, 96, 64);
@@ -10368,7 +10381,7 @@ fn a_neighbor_on_a_network_mount_is_not_read_first() {
             (share == folder).then(|| what.to_string())
         })
     }
-    SHARE.with(|s| *s.borrow_mut() = (dir.clone(), "an automount not mounted yet"));
+    SHARE.with(|s| *s.borrow_mut() = (dir.to_path_buf(), "an automount not mounted yet"));
     let mut peeks = Peeks::default();
     peeks.set_remote(on_share);
     let before = touches();
@@ -11611,4 +11624,60 @@ fn a_save_s_pictures_wait_for_the_window_to_rest() {
         eprintln!("moves {gap:?} apart against a quiet of {quiet:?}: again");
     }
     panic!("every try's moves overslept the quiet");
+}
+
+/// A develop of a `w` by `h` ramp carrying a guide plane and the
+/// masks' detail bands made on it, as a full-size develop has them.
+fn develop_with_planes(w: usize, h: usize) -> FrameDevelop {
+    let mut image = WorkingImage::new(w, h);
+    for (i, px) in image.data.as_chunks_mut::<3>().0.iter_mut().enumerate() {
+        let (x, y) = ((i % w) as f32 / w as f32, (i / w) as f32 / h as f32);
+        *px = [0.05 + 0.5 * x, 0.05 + 0.4 * y, 0.3];
+    }
+    let guide = greycard_render::finish::guide_plane(&image);
+    let planes = greycard_render::detail::DetailPlanes::make(
+        &image,
+        None,
+        1.0,
+        greycard_edit::DetailWants {
+            texture: true,
+            ..Default::default()
+        },
+    )
+    .expect("texture asks for the bands");
+    let mut develop = FrameDevelop::of_image(image);
+    develop.input.guide = Some(Arc::new(guide));
+    develop.input.planes = Some(Arc::new(planes));
+    develop
+}
+
+#[test]
+fn a_develop_fitted_to_a_long_edge_describes_the_reduced_picture() {
+    let mut develop = develop_with_planes(160, 100);
+    develop.fit_long_edge(64);
+    let image = develop.image();
+    assert_eq!((image.width, image.height), (64, 40));
+    assert_eq!(develop.input.source, (64, 40));
+    // The full develop's size is still the full develop's.
+    assert_eq!(develop.input.full, (160, 100));
+    assert!(develop.input.guide.is_none());
+    assert!(develop.input.planes.is_none());
+}
+
+#[test]
+fn a_develop_that_already_fits_is_left_as_it_was() {
+    let mut develop = develop_with_planes(60, 40);
+    let image = develop.image.clone();
+    let guide = develop.input.guide.clone().unwrap();
+    let planes = develop.input.planes.clone().unwrap();
+    develop.fit_long_edge(64);
+    assert!(Arc::ptr_eq(&develop.image, &image));
+    assert_eq!(develop.input.source, (60, 40));
+    assert_eq!(develop.input.full, (60, 40));
+    assert!(Arc::ptr_eq(develop.input.guide.as_ref().unwrap(), &guide));
+    assert!(Arc::ptr_eq(develop.input.planes.as_ref().unwrap(), &planes));
+    // At exactly the long edge it fits too.
+    develop.fit_long_edge(60);
+    assert!(Arc::ptr_eq(&develop.image, &image));
+    assert_eq!(develop.input.source, (60, 40));
 }

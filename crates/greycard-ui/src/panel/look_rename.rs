@@ -6,7 +6,9 @@
 //! picture's sidecar, every state of it (the history, what was undone,
 //! the snapshots), the presets, the settings clipboard and the export
 //! queue. The table's TITLE line, which the list shows when it has one,
-//! is inside the file and stays as it is.
+//! is inside the file and stays as it is; a title the camera match
+//! wrote under the old name is not shown once the name is another
+//! (`Entry::label`), so a fitted look is listed by its new name.
 //!
 //! The order is what keeps a stop midway from leaving an edit
 //! "(missing)": every file is first made under the new name beside the
@@ -46,7 +48,7 @@ use greycard_edit::look::{self, Entry};
 use greycard_edit::{Placement, Sidecar};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
-use crate::panel::assets::{refresh_presets, show_looks};
+use crate::panel::assets::{refresh_presets, show_looks_again};
 use crate::panel::browser::show_badges_of_file;
 use crate::panel::history::show_history;
 use crate::panel::look_remove::{files_of, folder_of, list_in, store};
@@ -1415,7 +1417,7 @@ fn settle(st: &mut State, app: &App) {
         greycard_edit_io::looks::forget();
         st.develop.looks = list_in(store());
         st.develop.look_for = None;
-        show_looks(st, &st.develop.edit.look_lut, app);
+        show_looks_again(st, app);
         crate::edited::looks_moved(st);
         show_history(st, app);
         app.set_look_rename_working(false);

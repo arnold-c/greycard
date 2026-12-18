@@ -1542,7 +1542,7 @@ pub fn reads_guide(edit: &greycard_edit::Edit) -> bool {
 
 /// The image no larger than `long_edge` on its long side, in linear
 /// light, Lanczos; none when it already fits.
-pub(crate) fn fit(image: &WorkingImage, long_edge: Option<u32>) -> Option<WorkingImage> {
+pub fn fit(image: &WorkingImage, long_edge: Option<u32>) -> Option<WorkingImage> {
     let (w, h) = fit_size(image.width, image.height, long_edge)?;
     fit_exact(image, w, h)
 }
@@ -1954,7 +1954,6 @@ pub const SOFTWARE: &str = concat!("greycard ", env!("CARGO_PKG_VERSION"));
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
 
     /// A frame too large to hold is cut at twice the export's size, or
     /// as near it as the limit allows, always larger than the export
@@ -2064,6 +2063,7 @@ mod tests {
                     tone_curve: curve,
                 },
                 look_lut: LookLut {
+                    enabled: true,
                     lut: look.map_or(LutChoice::None, |n| LutChoice::Named(n.into())),
                     strength: 1.0,
                 },
@@ -4607,12 +4607,9 @@ mod tests {
 
     use greycard_core::output::Resolved;
 
-    /// A directory of this test's own, emptied first.
-    fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("greycard-{name}-{}", std::process::id()));
-        crate::testing::remove_dir_retry(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
+    /// A directory of this test's own, removed when the guard drops.
+    fn scratch(name: &str) -> greycard_core::testing::Scratch {
+        greycard_core::testing::Scratch::new(name)
     }
 
     fn touch(path: &Path) {

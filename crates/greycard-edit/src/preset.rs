@@ -29,6 +29,9 @@ pub enum Section {
     /// The film simulation, in the display curve's place.
     Film,
     WhiteBalance,
+    /// The film negative's conversion into a positive, after the
+    /// lens and before the tone tools.
+    Negative,
     Noise,
     /// The Detail section: Texture, Clarity, Structure, and Dehaze.
     Detail,
@@ -72,6 +75,7 @@ impl Section {
     /// In the panel's order.
     pub const ALL: &[Section] = &[
         Section::Look,
+        Section::Negative,
         Section::WhiteBalance,
         Section::Light,
         Section::DisplayCurve,
@@ -106,6 +110,7 @@ impl Section {
             Section::DisplayCurve => "display-curve",
             Section::Film => "film",
             Section::WhiteBalance => "white-balance",
+            Section::Negative => "negative",
             Section::Noise => "noise",
             Section::Detail => "detail",
             Section::OutputSharpen => "output-sharpen",
@@ -138,6 +143,7 @@ impl Section {
             Section::DisplayCurve => "Display curve",
             Section::Film => "Film",
             Section::WhiteBalance => "White balance",
+            Section::Negative => "Negative",
             Section::Noise => "Noise",
             Section::Detail => "Detail",
             Section::OutputSharpen => "Output sharpen",
@@ -169,11 +175,14 @@ impl Section {
 
     /// Whether a preset saved without a say carries it: the look and
     /// the finish, not what is one picture's own (its white, its lens,
-    /// its demosaic, its crop) nor its masks.
+    /// its demosaic, its crop) nor its masks. The Negative section is
+    /// one picture's own too: the film base is one roll's, not a look
+    /// to carry from picture to picture.
     pub fn by_default(self) -> bool {
         !matches!(
             self,
             Section::WhiteBalance
+                | Section::Negative
                 | Section::Lens
                 | Section::Demosaic
                 | Section::Camera
@@ -217,6 +226,12 @@ impl Section {
             // frame laid on prints as the one it came from.
             Section::Film => onto.film = from.film.clone(),
             Section::WhiteBalance => onto.white_balance = from.white_balance.clone(),
+            // The whole conversion: base, base source, film type,
+            // exposure, balance, and the black and white points.
+            // Copying a base from a Portra roll onto an HP5 roll is
+            // the user's choice at sync time, and the sync sheet
+            // shows the section name so it can be unticked.
+            Section::Negative => onto.negative = from.negative.clone(),
             // The profiled denoiser only: `learned` and
             // `learned_strength` are the file's own, defaulted from
             // its ISO (`Noise::blend_for_iso`), not a look to carry
@@ -247,6 +262,7 @@ impl Section {
             Section::LensBlur => onto.lens_blur = from.lens_blur.carried(),
             Section::Demosaic => {
                 onto.demosaic = from.demosaic;
+                onto.hot_pixels = from.hot_pixels;
                 onto.highlight_fill = from.highlight_fill.clone();
             }
             // A DCP lands with its look table (`Camera::take`).
@@ -289,6 +305,7 @@ impl Section {
             Section::DisplayCurve => a.display_curve == b.display_curve,
             Section::Film => a.film == b.film,
             Section::WhiteBalance => a.white_balance == b.white_balance,
+            Section::Negative => a.negative == b.negative,
             // As `copy`: the learned tier and its blend are not part
             // of what a preset carries or compares.
             Section::Noise => {
@@ -314,7 +331,11 @@ impl Section {
             Section::Diffusion => a.effects.diffusion == b.effects.diffusion,
             // As `copy` lays it, the Focus each frame's own.
             Section::LensBlur => a.lens_blur.carried() == b.lens_blur.carried(),
-            Section::Demosaic => a.demosaic == b.demosaic && a.highlight_fill == b.highlight_fill,
+            Section::Demosaic => {
+                a.demosaic == b.demosaic
+                    && a.hot_pixels == b.hot_pixels
+                    && a.highlight_fill == b.highlight_fill
+            }
             // As `copy` would lay it (`Camera::take`).
             Section::Camera => b.camera.has(&a.camera),
             Section::Crop => a.geometry.same_crop(&b.geometry),
@@ -331,6 +352,13 @@ impl Section {
 /// off is there, and shows, once the section is on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Part {
+    /// The film base and how it was got, alone: what Use this base
+    /// for the roll carries.
+    NegativeBase,
+    NegativeKind,
+    NegativeExposure,
+    NegativeBalance,
+    NegativePoints,
     LightExposure,
     LightContrast,
     LightHighlights,
@@ -387,6 +415,7 @@ pub enum Part {
     VignetteMidpoint,
     VignetteFeather,
     VignetteRoundness,
+    VignetteCenter,
     GrainAmount,
     GrainSize,
     GrainRoughness,
@@ -409,6 +438,11 @@ impl Part {
     /// Every part, in the panel's order: by section as
     /// [`Section::ALL`] has them, then down the section.
     pub const ALL: &[Part] = &[
+        Part::NegativeBase,
+        Part::NegativeKind,
+        Part::NegativeExposure,
+        Part::NegativeBalance,
+        Part::NegativePoints,
         Part::LightExposure,
         Part::LightContrast,
         Part::LightHighlights,
@@ -454,6 +488,7 @@ impl Part {
         Part::VignetteMidpoint,
         Part::VignetteFeather,
         Part::VignetteRoundness,
+        Part::VignetteCenter,
         Part::GrainAmount,
         Part::GrainSize,
         Part::GrainRoughness,
@@ -464,6 +499,9 @@ impl Part {
     pub fn section(self) -> Section {
         use Part::*;
         match self {
+            NegativeBase | NegativeKind | NegativeExposure | NegativeBalance | NegativePoints => {
+                Section::Negative
+            }
             LightExposure | LightContrast | LightHighlights | LightMidtones | LightShadows
             | LightWhites | LightBlacks => Section::Light,
             ColorVibrance | ColorSaturation => Section::Color,
@@ -483,9 +521,8 @@ impl Part {
             | LensScale
             | LensDefringe => Section::Lens,
             DetailTexture | DetailClarity | DetailStructure | DetailDehaze => Section::Detail,
-            VignetteAmount | VignetteMidpoint | VignetteFeather | VignetteRoundness => {
-                Section::Vignette
-            }
+            VignetteAmount | VignetteMidpoint | VignetteFeather | VignetteRoundness
+            | VignetteCenter => Section::Vignette,
             GrainAmount | GrainSize | GrainRoughness | GrainKind => Section::Grain,
         }
     }
@@ -494,6 +531,11 @@ impl Part {
     pub fn name(self) -> &'static str {
         use Part::*;
         match self {
+            NegativeBase => "negative.base",
+            NegativeKind => "negative.kind",
+            NegativeExposure => "negative.exposure",
+            NegativeBalance => "negative.balance",
+            NegativePoints => "negative.points",
             LightExposure => "light.exposure",
             LightContrast => "light.contrast",
             LightHighlights => "light.highlights",
@@ -539,6 +581,7 @@ impl Part {
             VignetteMidpoint => "vignette.midpoint",
             VignetteFeather => "vignette.feather",
             VignetteRoundness => "vignette.roundness",
+            VignetteCenter => "vignette.center",
             GrainAmount => "grain.amount",
             GrainSize => "grain.size",
             GrainRoughness => "grain.roughness",
@@ -550,6 +593,11 @@ impl Part {
     pub fn title(self) -> &'static str {
         use Part::*;
         match self {
+            NegativeBase => "Film base",
+            NegativeKind => "Film type",
+            NegativeExposure => "Exposure",
+            NegativeBalance => "Balance",
+            NegativePoints => "Black and white points",
             LightExposure => "Exposure",
             LightContrast => "Contrast",
             LightHighlights => "Highlights",
@@ -595,6 +643,7 @@ impl Part {
             VignetteMidpoint => "Midpoint",
             VignetteFeather => "Feather",
             VignetteRoundness => "Roundness",
+            VignetteCenter => "Center",
             GrainAmount => "Amount",
             GrainSize => "Size",
             GrainRoughness => "Roughness",
@@ -633,6 +682,19 @@ impl Part {
             return;
         }
         match self {
+            NegativeBase => {
+                o.negative.base = f.negative.base;
+                o.negative.base_source = f.negative.base_source;
+            }
+            NegativeKind => o.negative.film_type = f.negative.film_type,
+            NegativeExposure => o.negative.exposure = f.negative.exposure,
+            NegativeBalance => o.negative.balance = f.negative.balance,
+            NegativePoints => {
+                o.negative.black = f.negative.black;
+                o.negative.white = f.negative.white;
+                o.negative.auto_black_white = f.negative.auto_black_white;
+                o.negative.black_white_linked = f.negative.black_white_linked;
+            }
             // The zero the exposure was set against goes with it: none
             // from a preset, the source frame's from a paste or a sync
             // (`Preset::between_frames`).
@@ -704,6 +766,7 @@ impl Part {
             VignetteMidpoint => o.vignette.midpoint = f.vignette.midpoint,
             VignetteFeather => o.vignette.feather = f.vignette.feather,
             VignetteRoundness => o.vignette.roundness = f.vignette.roundness,
+            VignetteCenter => o.vignette.center = f.vignette.center,
             GrainAmount => o.grain.amount = f.grain.amount,
             GrainSize => o.grain.size = f.grain.size,
             GrainRoughness => o.grain.roughness = f.grain.roughness,
@@ -2151,6 +2214,7 @@ mod tests {
         std::fs::write(&path, &mine).unwrap();
         store.seed();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), mine);
+        greycard_core::testing::remove_dir_retry(&d);
     }
 
     /// Every shipped preset is seeded once, into a new store and into
@@ -2731,6 +2795,7 @@ mod tests {
         from.vignette.midpoint = 0.3;
         from.vignette.feather = 0.2;
         from.vignette.roundness = 0.6;
+        from.vignette.center = [0.2, 0.7];
         from.vignette.place = crate::vignette::Place::Display;
         from.grain.amount = 0.4;
         from.grain.size = 40.0;
@@ -2739,6 +2804,15 @@ mod tests {
         from.effects.bloom.amount = 0.3;
         from.effects.halation.hue = 10.0;
         from.effects.diffusion.radius = 0.9;
+        from.negative.base = [0.62, 0.47, 0.32];
+        from.negative.base_source = crate::BaseSource::Sampled;
+        from.negative.film_type = crate::NegativeKind::BlackWhiteNegative;
+        from.negative.exposure = 1.0;
+        from.negative.balance = [0.5, 0.0, -0.5];
+        from.negative.black = [0.1; 3];
+        from.negative.white = [1.8; 3];
+        from.negative.auto_black_white = false;
+        from.negative.black_white_linked = false;
         let plain = Edit::default();
         // The vignette's amount takes where it acts with it.
         let mut laid = plain.clone();
