@@ -52,11 +52,15 @@ design note behind it.
 - The side panels' sections are flat bands with their add, import, and save actions in a **+** menu on each header. Thanks to @alanqchen (PR 680, [§939](https://github.com/jessolmstead/greycard/blob/master/docs/notes/939-the-side-panels.md))!
 - The left panel gains a head that names the module and holds **Hide panel**; hidden, it comes back from a strip at the edge (PR 680).
 - Library's Loupe shows a photo card above VIEW, and FOLDERS shows in Library only; in Develop the filmstrip bar's source menu switches folders (PR 680).
+- The German translation was revised by a native speaker: over two hundred strings filled or corrected, and long lines shortened.
 - **Hide panel arrows until hovered** is gone from Settings, since no arrow floats over the picture anymore (PR 680).
+- The app's words are held to one vocabulary: frame, folder, keyword, menu, panel, selected, delete, offline, and full words in place of contractions.
 
 ### Develop
 
 - Develop has a Negative section that turns a camera scan of a color or black and white negative into a positive, from a sampled film base. Thanks to @nickwoo (PR 690, [§937](https://github.com/jessolmstead/greycard/blob/master/docs/notes/937-negative-conversion.md))!
+- **Four lines** in Perspective straightens uprights and levels at once, setting the angle, both tilts, and the shear (issue 630). Thanks to @jeffreycjohnson (PR 722, [§944](https://github.com/jessolmstead/greycard/blob/master/docs/notes/944-a-guide-of-four-lines.md))!
+- The develop log times every stage, says where it ran, and sums the processor, GPU, and model time. Thanks to @jeffreycjohnson (PR 723, [§946](https://github.com/jessolmstead/greycard/blob/master/docs/notes/946-the-develop-line-times-every-stage.md))!
 - The Look section has a switch in its header that turns the look off and keeps your choice and strength. Thanks to @jeffreycjohnson (PR 703, [§938](https://github.com/jessolmstead/greycard/blob/master/docs/notes/938-a-switch-on-the-look-section.md))!
 - The vignette's center can be moved: press **Pick center** in the Vignette section and click the picture. Thanks to @jeffreycjohnson (PR 702, [§933](https://github.com/jessolmstead/greycard/blob/master/docs/notes/933-a-center-for-the-vignette.md))!
 - A held Detail slider at fit draws a reduced picture as it moves, so the drag keeps up on big frames. Thanks to @haecksenwerk (PR 683, [§934](https://github.com/jessolmstead/greycard/blob/master/docs/notes/934-a-held-detail-slider-draws-reduced.md))!
@@ -93,6 +97,8 @@ design note behind it.
   ([§874](https://github.com/jessolmstead/greycard/blob/master/docs/notes/874-bloom-halation-and-diffusion.md)).
 - Develop has a Film tab (Shift+F): a negative and the paper it is printed on, from spektrafilm's data, downloaded on request in Settings
   ([§917](https://github.com/jessolmstead/greycard/blob/master/docs/notes/917-the-film-tab-and-the-first-cuts-leftovers.md)).
+- A large fill over a plain backdrop or sky, as at a frame's corner, comes out as that smooth surface, without a ghost of what was removed; kept fills are made again once
+  ([§943](https://github.com/jessolmstead/greycard/blob/master/docs/notes/943-a-deep-hole-over-a-smooth-surface.md)).
 - A Best fill wider than 4,096 pixels, as on a 100 MP frame, is made by the generative remove where it gave blurred blocks before
   ([§916](https://github.com/jessolmstead/greycard/blob/master/docs/notes/916-the-remove-for-a-window-of-any-size.md)).
 - On integrated graphics that share the machine's memory, the generative remove keeps to half of it and no longer runs the machine out
@@ -109,9 +115,15 @@ design note behind it.
 - Under a camera profile's tone curve, Whites near +2 no longer overflows into white or black patches; it stops just short. Thanks to @Ragua1 (PR 644, issue 640)!
 - The view and the export agree again at two edges: Whites near its top on a very bright frame, and a black with a hue under a color curve or a look table, which now stays black.
 - On an AMD or Intel integrated GPU the learned denoiser works in smaller tiles, which should stop it losing the graphics device (issues 625, 663).
+- A develop whose learned denoiser's answer is already cached reads it about a third faster. Thanks to @jeffreycjohnson (PR 731,
+  [§948](https://github.com/jessolmstead/greycard/blob/master/docs/notes/948-the-denoise-cache-read-in-one-pass.md))!
+- Developing a turned frame, or one with a camera profile, is faster: up to 45% off the move into the working space. Thanks to @jeffreycjohnson (PR 730,
+  [§949](https://github.com/jessolmstead/greycard/blob/master/docs/notes/949-a-faster-move-into-the-working-space.md))!
 
 ### Library
 
+- Thumbnails and previews made in the background wait their turn for memory, so a folder of very large scans no longer gets the editor killed (issue 328)
+  ([§947](https://github.com/jessolmstead/greycard/blob/master/docs/notes/947-a-memory-gate-on-background-decodes.md)).
 - A frame whose sidecar this build cannot read develops under default settings instead of staying black, and keeps its warning. Thanks to @nickwoo (PR 691)!
 - **Make local previews...** in a folder's menu readies a shoot on a network share for culling offline, without scrolling through it first. Thanks to @NetworkSandro (PR 665, [§932](https://github.com/jessolmstead/greycard/blob/master/docs/notes/932-previews-of-a-folder-ahead.md))!
 - A capture time rewritten by another program shows at once in the info line, Time shift, and dated moves, without a restart. Thanks to @alanqchen (PR 671)!
@@ -152,6 +164,7 @@ design note behind it.
 - A new import naming token, `{date-seq}`, numbers frames within their capture date and carries on across imports, so names stay unique. Thanks to @edbaak (PR 590,
   [§919](https://github.com/jessolmstead/greycard/blob/master/docs/notes/919-persistent-date-sequences-for-import-names.md))!
 - On a network share, a picked frame shows its own preview at once, or an empty view, never another frame's picture (issues 615, 648).
+- A build with Nikon HE support indexes an HE frame from its head again, not the whole file (issue 716).
 
 ### Camera match
 
@@ -175,6 +188,7 @@ design note behind it.
 
 ### Export
 
+- An **Export** button in the top bar opens quick JPEG exports, recent presets, and the Export menu from any module; Develop's **Export...** button is gone. Thanks to @alanqchen (PR 685, [§945](https://github.com/jessolmstead/greycard/blob/master/docs/notes/945-the-export-menu-in-the-top-bar.md))!
 - `greycard develop --dng` with `--ai-denoise` writes the learned denoiser's result into the DNG, where only the preview was denoised (issue 433). Thanks to @jcl4e (PR 413)!
 - A GPS position added to a frame's XMP sidecar by a geotagger, such as GeoSetter, goes into the export's GPS tags (issue 574)
   ([§895](https://github.com/jessolmstead/greycard/blob/master/docs/notes/895-a-sidecars-position-in-the-export.md)).

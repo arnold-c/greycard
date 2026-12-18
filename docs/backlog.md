@@ -144,6 +144,8 @@ Requests nobody has agreed to yet. A line here is not a promise.
 - [ ] The original Olympus E-M5's ORFs refused with "Couldn't find a
       decoder for make OLYMPUS" in a tester's log; wants a sample
       (pixls 61420, 2026-12-10)
+- [ ] A Lightroom preset's Color noise reduction brought across, onto a
+      color strength of the profiled denoise once it has one (issue 420)
 
 ### Masks, fill, and models
 
@@ -220,6 +222,10 @@ Requests nobody has agreed to yet. A line here is not a promise.
       Object is the chosen shape: the Object button turns to Pick and
       adds clicks to it, so a mask of one Object can never take a second
       (Facebook, 2026-12-17)
+- [ ] A mask that covers the whole frame from the start, with a key for
+      it, in place of brushing the frame in (pixls, 2026-12-18)
+- [ ] A mask's Opacity set from the masks list, without opening the mask
+      (pixls, 2026-12-18)
 
 ### Develop tools and film
 
@@ -628,6 +634,9 @@ Requests nobody has agreed to yet. A line here is not a promise.
 - [ ] A summary of the frames of a focus stack that hold sharp detail,
       as ReeStack's "In focus: 18–53 (of 1–79)", for picking the frames
       to merge (issue 508)
+- [ ] A second frame laid over the picture with a blend mode and
+      opacity, as darktable's composite and Snapseed's Double Exposure
+      (pixls 61420, 2026-12-18)
 
 ### Export and interop with other apps
 
@@ -819,6 +828,10 @@ Requests nobody has agreed to yet. A line here is not a promise.
       after the GPU is picked, likely the viewport's pipelines
       compiled with no pipeline cache; a surface reconfigure and a
       GPU readback also timed out there (issue 381)
+- [ ] A portable switch for the Windows .zip: a marker file beside it
+      keeps settings, library, cache, models, and logs in a Data folder
+      there; the library's roots are full paths, so a new drive letter
+      still means adding them again (issue 687)
 
 ### The interface
 
@@ -1022,10 +1035,17 @@ Requests nobody has agreed to yet. A line here is not a promise.
       darktable's Shift+Ctrl+T and B do (discussion 602, 2026-12-17)
 - [ ] The scopes in a section of their own with an icon, every scope one
       height, and that height dragged taller or shorter (issue 709)
-- [ ] Shortcuts that work with a non-Latin input (Korean, Russian,
-      Greek): keys are matched by the text a press types, so another
-      script's letters match nothing; Slint passes no physical key
-      (issue 720)
+- [ ] Shortcuts that work with any non-Latin input (Russian, Greek, and
+      the rest; Korean has a table of its own): keys are matched by the
+      text a press types, and Slint passes no physical key, so this
+      waits on a request upstream (issue 720)
+- [ ] Panels floating and resized freely, as Capture One's (pixls 61420,
+      2026-12-18)
+- [ ] A key that turns the Look section's switch on and off, as S does
+      the soft proof (pixls 61420, 2026-12-18)
+- [ ] A translation file loaded at startup in place of the built-in
+      catalog, so a translator can see their work in the program without
+      a build (an email, 2026-12-16)
 
 ## Leftovers
 
@@ -1300,6 +1320,13 @@ What a landing or a review left behind, too fine to plan from alone. Read a them
       `on_webgpu` asks only whether the runtime offers WebGPU, so a
       processor without AVX2 or a runtime not yet loaded blames the
       card; a reason of its own wants new words (Facebook, 2026-12-17)
+- [ ] The surface fill (§943) under a vignette with a sharp knee inside
+      the hole: a little worse with the pass than the model alone
+- [ ] The surface fill (§943) refuses a band of known picture thinner
+      than about a tenth of the hole's depth, and the model's ghost
+      stands
+- [ ] The surface fill (§943) gains nothing over a rippled backdrop,
+      where the band does not decide the surface
 
 ### Develop tools and film
 
@@ -1671,6 +1698,15 @@ What a landing or a review left behind, too fine to plan from alone. Read a them
       learned denoiser's cache: the key hashes the corrected mosaic
       bit for bit, and the two paths differ in the last bit (issue
       694)
+- [ ] The background's memory gate counts no graphics memory: a card's
+      own limit can still be passed by several develops at once (§947)
+- [ ] The worker thread's reads ahead, mask bases, and depth develops
+      are not asked at the memory gate (§947)
+- [ ] The open frame is not counted against the background's budget; a
+      very large open frame leaves the background its full quarter
+      (§947)
+- [ ] A sparse read's buffer counts the file's whole length at the
+      decoder's gate though only its pieces are touched (§947)
 
 ### Platforms, packaging, and code health
 
