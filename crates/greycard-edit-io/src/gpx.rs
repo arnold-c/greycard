@@ -354,8 +354,7 @@ mod tests {
 
     #[test]
     fn a_file_is_read_from_disk_and_one_past_the_cap_is_refused() {
-        let dir = std::env::temp_dir().join(format!("greycard-gpx-read-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = greycard_core::testing::Scratch::new("gpx-read");
         let path = dir.join("walk.gpx");
         std::fs::write(
             &path,
@@ -367,6 +366,5 @@ mod tests {
             Track::read_file(&dir.join("gone.gpx")),
             Err(Error::Io(_))
         ));
-        greycard_core::testing::remove_dir_retry(&dir);
     }
 }
