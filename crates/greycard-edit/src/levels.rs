@@ -550,7 +550,7 @@ mod tests {
         s.meta.position = crate::meta::Position::new(1.0, 2.0, None).map(crate::meta::Place::At);
         assert_eq!(file_floor(&s), POSITION_LEVEL);
         assert_eq!(write_floor([&Edit::default()]), VERSION);
-        assert_eq!(KNOWN, POSITION_LEVEL);
+        const { assert!(KNOWN >= POSITION_LEVEL, "this build knows the level") };
     }
 
     /// An edit whose crop may pass the picture's edge holds level 18,
