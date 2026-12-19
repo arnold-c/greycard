@@ -102,6 +102,7 @@ design note behind it.
 - The Film tab offers the slide films too (Velvia 100, Provia 100F, Ektachrome 100, Kodachrome 64), scanned with no paper
   ([§953](https://github.com/jessolmstead/greycard/blob/master/docs/notes/953-the-films-slides-and-black-and-white.md)).
 - The Film tab has three black and white stocks, Double-X 5222, Tri-X Reversal 7266, and print film 2302, printed neutral; press Download again to get them
+- The Film tab's stock and paper menus group their stocks under headings: color negative, slide, black and white, paper, and print film
   ([§958](https://github.com/jessolmstead/greycard/blob/master/docs/notes/958-the-black-and-white-stocks-fetched-beside-the-film-data.md)).
 - The Film tab has a **Filter** menu for a colored filter on the lens: yellow, orange, red, green, or blue
   ([§955](https://github.com/jessolmstead/greycard/blob/master/docs/notes/955-a-filter-on-the-lens-and-a-neutral-black-and-white-print.md)).
@@ -110,6 +111,7 @@ design note behind it.
 - A Best fill wider than 4,096 pixels, as on a 100 MP frame, is made by the generative remove where it gave blurred blocks before
   ([§916](https://github.com/jessolmstead/greycard/blob/master/docs/notes/916-the-remove-for-a-window-of-any-size.md)).
 - On integrated graphics that share the machine's memory, the generative remove keeps to half of it and no longer runs the machine out
+- A generative remove could crash when its model was opened while another model ran on the GPU; the models now take turns ([§961](https://github.com/jessolmstead/greycard/blob/master/docs/notes/961-one-turn-at-a-time-on-the-models-device.md))
   ([§871](https://github.com/jessolmstead/greycard/blob/master/docs/notes/871-the-generative-remove-on-any-unified-memory.md)).
 - Moving a mask's Opacity no longer switches Show mask off; the mask's other sliders still do (issue 471).
 - In a build with `nikon-he`, a Nikon High Efficiency raw is decoded by the curve its own file states, and about ten times quicker
@@ -186,6 +188,7 @@ design note behind it.
 - On a network share, a picked frame shows its own preview at once, or an empty view, never another frame's picture (issues 615, 648).
 - A build with Nikon HE support indexes an HE frame from its head again, not the whole file (issue 716).
 - Removing a frame from the open collection, by the menu or **B**, moves on to the next frame, not back to the first (issue 742).
+- The jobs list keeps showing Index Photos while a slow network share's folders are still being read, instead of dropping the row early.
 - A file with a damaged directory no longer takes tens of GB as the library reads it; it is listed as unreadable (issue 328,
   [§954](https://github.com/jessolmstead/greycard/blob/master/docs/notes/954-a-files-directories-judged-before-they-are-read.md)).
 

@@ -467,6 +467,8 @@ Requests nobody has agreed to yet. A line here is not a promise.
 - [ ] A sidecar removed by another program is walked as a folder gone,
       over a second each, and the index is not told the frame lost its
       edit; the watcher should know a sidecar's name (issue 714)
+- [ ] Say so when a sync program's conflict copy of a sidecar sits
+      beside a frame, since the edit may be in it (issue 714)
 - [ ] A re-walk skips a folder whose own time has not changed, where the
       file system keeps it; about five round trips a file today (issue
       389, §950)
@@ -1323,6 +1325,12 @@ What a landing or a review left behind, too fine to plan from alone. Read a them
 
 ### Masks, fill, and models
 
+- [ ] A model on the GPU waits while the remove's UNet opens ahead, 9 s
+      on an M5, and the wait cannot be canceled when the frame is left;
+      a runtime that hangs on a lost device holds the turn for good (§961)
+- [ ] `Gated::with` is public and can hand out a session outside its
+      turn; an owned output kept past its session would release it
+      ungated (§961)
 - [ ] The remove's fill of a window past 4096 is softer than its
       surround, made at 1024 and enlarged five to seven times: the
       remove in tiles, or a detail pass over the enlarged fill (§916)
