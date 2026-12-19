@@ -214,8 +214,6 @@ Requests nobody has agreed to yet. A line here is not a promise.
 - [ ] A Cancel for a model download under way, which today cannot be
       stopped once started (issue 378)
 - [ ] A toggle that keeps every shape's handles and the repairs' pins off the picture until turned back on; Esc hides the chosen Linear or Radial's for now (an email, 2026-12-13)
-- [ ] Esc with no tool in hand and the handles away steps out of the
-      mask to Global, as PhotoLab's Esc does (issue 686)
 - [ ] A key held to turn the brush to Erase, with a minus on the cursor,
       back to Add on release (discussion 59, 2026-12-07)
 - [ ] A second Object shape joined by Subtract or Intersect while an
@@ -694,6 +692,8 @@ Requests nobody has agreed to yet. A line here is not a promise.
 
 ### Export and interop with other apps
 
+- [ ] A JPEG's estimated file size shown as Quality moves, and a maximum
+      file size a JPEG is fitted under (discussion 758)
 - [ ] Edit in... in the frame menu before any app is set, choosing
       it adding one on the spot (issue 593)
 - [ ] Lightroom catalogs older than Classic 15.2 imported, Lightroom
@@ -889,6 +889,9 @@ Requests nobody has agreed to yet. A line here is not a promise.
 
 ### The interface
 
+- [ ] Rulers along the picture's edges with guides dragged from them,
+      hidden or cleared at will, and the crop's margins read in pixels
+      or percent (discussion 759)
 - [ ] The camera's JPEG shown in Develop on a key, as the Original
       is on the backslash (pixls, 2026-12-13)
 - [ ] A press beside a slider's handle scrubbing the value from where it
