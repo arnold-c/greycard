@@ -198,6 +198,15 @@ pub const LEVELS: &[Level] = &[
         name: "look_lut.enabled",
         holds: |e| !e.look_lut.enabled && !e.look_lut.lut.is_none(),
     },
+    // 2026-12-18: a filter in front of the film's lens, the film on or
+    // off. A build at 28 reads the edit without it, prints the frame
+    // unfiltered, and would drop it. 29, 30, and 31 are promised
+    // (`PROMISED`, in the tests).
+    Level {
+        level: 32,
+        name: "film.filter",
+        holds: |e| e.film.filter != crate::LensFilter::None,
+    },
 ];
 
 /// A level a field outside every state holds: the meta, a line's
@@ -298,8 +307,15 @@ pub fn write_floor<'a>(edits: impl IntoIterator<Item = &'a Edit>) -> u32 {
 mod tests {
     use super::*;
 
+    /// Levels promised to pull requests not yet merged, which a later
+    /// level landed ahead of. This build would take a file at one for
+    /// its own, so a release waits for them or gives them up; each
+    /// leaves this list as it lands.
+    const PROMISED: &[u32] = &[29, 30, 31];
+
     /// The levels run strictly up from the schema's next, by one, so
-    /// none is ever skipped or given twice, and the highest is known.
+    /// none is ever skipped, but for those promised, or given twice, and
+    /// the highest is known.
     #[test]
     fn the_levels_run_up_from_the_schema_s_next() {
         // A file level shares a state level only where the field landed
@@ -321,7 +337,9 @@ mod tests {
         let mut all: Vec<u32> = states.iter().chain(&files).copied().collect();
         all.sort_unstable();
         all.dedup();
-        let want: Vec<u32> = (VERSION + 1..=KNOWN).collect();
+        let want: Vec<u32> = (VERSION + 1..=KNOWN)
+            .filter(|l| !PROMISED.contains(l))
+            .collect();
         assert_eq!(all, want, "none skipped, the highest known");
         assert_eq!(write_floor(&[Edit::default()]), VERSION);
         let mut rough = Edit::default();
@@ -424,6 +442,25 @@ mod tests {
         assert_eq!(write_floor([&edit]), 28);
         edit.look_lut.enabled = true;
         assert_eq!(write_floor([&edit]), VERSION);
+    }
+
+    /// A filter in front of the film's lens holds level 32, the film on
+    /// or off; none holds nothing of it, and a film beside it only 21.
+    #[test]
+    fn a_film_filter_holds_level_32_on_or_off() {
+        let mut edit = Edit::default();
+        edit.film.enabled = true;
+        assert_eq!(write_floor([&edit]), 21);
+        for &f in crate::LensFilter::ALL {
+            edit.film.filter = f;
+            let want = if f == crate::LensFilter::None { 21 } else { 32 };
+            assert_eq!(write_floor([&edit]), want, "{f:?}");
+        }
+        edit.film.filter = crate::LensFilter::Red;
+        edit.film.enabled = false;
+        assert_eq!(write_floor([&edit]), 32);
+        let level = LEVELS.iter().find(|l| l.level == 32).unwrap();
+        assert!((level.holds)(&edit));
     }
 
     /// An edit with a Depth shape, switched off or not, holds level 12,

@@ -1,9 +1,11 @@
-//! The FILM section: the film simulation's switch, its two stocks, its
-//! Exposure, and its two switches, between the panel and the edit
+//! The FILM section: the film simulation's switch, its two stocks (the
+//! paper standing down for a slide, which is scanned), the filter in
+//! front of the lens, its Exposure, and its two switches, between the panel and the edit
 //! (`greycard_edit::Film`, the engine's `film`).
 //!
-//! The section shows only where the film data is on this machine,
-//! read on a thread at start ([`install`]). An edit records its stocks
+//! The section's controls show only where the film data is on this
+//! machine, read on a thread at start ([`install`]); without it the
+//! section offers its download (`panel::film_data`). An edit records its stocks
 //! and the grey match of the pair at its first change ([`read`]), so a
 //! later change of the defaults never moves it. A stock the data lacks
 //! (a sidecar from elsewhere) is kept, named by its id, and the picture
@@ -15,7 +17,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
-use greycard_edit::Film;
+use greycard_edit::{Film, LensFilter};
 use greycard_engine::film::{self, Pack};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -41,7 +43,8 @@ thread_local! {
 const LOOK_EVERY: std::time::Duration = std::time::Duration::from_millis(30);
 
 /// Read the film data on a thread nothing waits for, then offer the
-/// section and its menus ([`offer`]).
+/// section and its menus ([`offer`]), or, with no data, its download
+/// (`film_data::show`).
 pub(crate) fn install(app: &App) {
     let app = app.as_weak();
     std::thread::spawn(move || {
@@ -50,20 +53,34 @@ pub(crate) fn install(app: &App) {
         // neither film on nor off) are read again now it has answered.
         let salted = film::take_salted();
         let _ = slint::invoke_from_event_loop(move || {
-            let Some(app) = app.upgrade() else {
-                return;
-            };
-            if salted
-                && let Some(state) = STATE.with(|s| s.borrow().clone())
-                && let Ok(mut st) = state.try_borrow_mut()
-            {
-                crate::edited::film_moved(&mut st);
-            }
-            if let Some(pack) = pack {
-                offer(&app, pack);
+            if let Some(app) = app.upgrade() {
+                answered(&app, pack, salted);
             }
         });
     });
+}
+
+/// The start's read of the film data answered, on the window's thread:
+/// keys made while it was out read again, and the section offered from
+/// the pack, or its download offered without one.
+pub(crate) fn answered(app: &App, pack: Option<Arc<Pack>>, salted: bool) {
+    let state = STATE.with(|s| s.borrow().clone());
+    if salted
+        && let Some(state) = &state
+        && let Ok(mut st) = state.try_borrow_mut()
+    {
+        crate::edited::film_moved(&mut st);
+    }
+    if let Some(pack) = pack {
+        offer(app, pack);
+    }
+    match state.as_ref().map(|s| s.try_borrow()) {
+        Some(Ok(st)) => crate::panel::film_data::show(&st, app),
+        Some(Err(_)) => {
+            tracing::warn!("film: the state was busy as the data's read answered; no offer shown")
+        }
+        None => {}
+    }
 }
 
 /// The pack the window offers the section from, once [`offer`]ed.
@@ -85,7 +102,7 @@ pub(crate) fn offer(app: &App, pack: Arc<Pack>) {
                 .collect::<Vec<_>>(),
         ))
     };
-    app.set_film_negatives(options(film::negatives(&pack)));
+    app.set_film_negatives(options(film::films(&pack)));
     app.set_film_papers(options(film::papers(&pack)));
     PACK.with(|p| *p.borrow_mut() = Some(pack));
     app.set_film_available(true);
@@ -112,6 +129,7 @@ pub(crate) fn show(app: &App, film: &Film) {
     app.set_film_exposure(film.exposure);
     app.set_film_halation(film.halation);
     app.set_film_grain(film.grain);
+    app.set_film_filter(film.filter.name().into());
     show_stocks(app, film);
 }
 
@@ -136,10 +154,14 @@ pub(crate) fn show_stocks(app: &App, film: &Film) {
         film.paper.clone()
     };
     app.set_film_negative_name(film::name_of(&pack, &negative).into());
+    let scanned = film::scans(&pack, &negative);
+    app.set_film_scanned(scanned);
     app.set_film_paper_name(film::name_of(&pack, &paper).into());
     let matched = film.base_held().is_some()
         || !matches!(film::base_known(&pack, &negative, &paper), Some(Err(_)));
-    app.set_film_known(film::offers(&pack, &negative) && film::offers(&pack, &paper) && matched);
+    app.set_film_known(
+        film::offers(&pack, &negative) && (scanned || film::offers(&pack, &paper)) && matched,
+    );
 }
 
 /// The film as the panel holds it, over `base`'s: `base` itself where
@@ -160,6 +182,7 @@ pub(crate) fn read(app: &App, base: &Film) -> Film {
         exposure: crate::panel::edit::read_at(app.get_film_exposure(), base.exposure, 100.0),
         halation: app.get_film_halation(),
         grain: app.get_film_grain(),
+        filter: LensFilter::from_name(&app.get_film_filter()),
     };
     if f == *base {
         return f;
