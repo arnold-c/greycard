@@ -2946,8 +2946,7 @@ mod tests {
 
     #[test]
     fn the_gps_beside_a_frame_is_its_xmps() {
-        let dir = std::env::temp_dir().join(format!("greycard-xmp-gps-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = greycard_core::testing::Scratch::new("xmp-gps");
         let raw = dir.join("IMG_0001.CR3");
         std::fs::write(&raw, b"raw").unwrap();
         assert_eq!(gps_beside(&raw), None, "no XMP");
@@ -2956,7 +2955,6 @@ mod tests {
         assert!(gps_beside(&raw).is_some());
         std::fs::write(short_path(&raw), "<x:xmpmeta>").unwrap();
         assert_eq!(gps_beside(&raw), None, "one that will not read");
-        greycard_core::testing::remove_dir_retry(&dir);
     }
 
     #[test]
